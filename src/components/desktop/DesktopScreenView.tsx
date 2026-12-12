@@ -1,3 +1,5 @@
+import { useText, stateLabels, useLanguage } from '../../i18n';
+import { useOverlay } from '../Panel';
 // src/components/desktop/DesktopScreenView.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import { instaboxClient } from '../../services/instaboxClient';
@@ -32,6 +34,8 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
   viewOnly,
   onViewOnlyChange,
 }) => {
+  const t = useText();
+  const language = useLanguage(s => s.language);
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [desktopStatus, setDesktopStatus] = useState<DesktopStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -46,6 +50,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
   const mountedRef = useRef(true);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [nativeStatus, setNativeStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const covered = useOverlay(s => s.count > 0);
   const modalOpen = useAppStore((state) => state.isApiKeyModalOpen || state.isUnlockModalOpen ||
     state.isBroadcastModalOpen || state.isCreateVmModalOpen);
   const machineState = useAppStore((state) => state.machines.find((machine) =>
@@ -113,7 +118,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
       }
     } catch (err: unknown) {
       if (!isCurrent()) return;
-      setErrorMessage((err as Error).message || 'Failed to check desktop status');
+      setErrorMessage((err as Error).message || t("Failed to check desktop status"));
     } finally {
       if (isCurrent()) setIsLoading(false);
     }
@@ -142,7 +147,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
       if (event.type === 'error') void bridge.closeDesktopView(viewId);
     });
     void bridge.openDesktopView({ id: viewId, profileId, url: streamUrl, bounds: placement.bounds,
-      options: { visible: placement.visible, routeWheelToWorkspace: placement.routeWheelToWorkspace } })
+      options: { visible: !covered && placement.visible, routeWheelToWorkspace: placement.routeWheelToWorkspace } })
       .catch(() => { if (active) setNativeStatus('error'); });
     return () => {
       active = false;
@@ -157,7 +162,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
     const update = () => {
       const placement = viewPlacement();
       if (placement) void bridge.updateDesktopView(viewId, placement.bounds,
-        { visible: placement.visible, routeWheelToWorkspace: placement.routeWheelToWorkspace });
+        { visible: !covered && placement.visible, routeWheelToWorkspace: placement.routeWheelToWorkspace });
     };
     update();
     const scrollHost = viewportRef.current?.closest<HTMLElement>('[data-workspace-scroll]');
@@ -167,7 +172,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
       scrollHost?.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };
-  }, [streamUrl, viewId, modalOpen, viewport.width, viewport.height, tileCount, gridMode]);
+  }, [streamUrl, viewId, modalOpen, viewport.width, viewport.height, tileCount, gridMode, covered]);
 
   // 데스크톱 시작 (Xvfb + Xfce + Chromium)
   const handleStartDesktop = async () => {
@@ -190,7 +195,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
       setStreamUrl(stream.url);
     } catch (err: unknown) {
       if (!isCurrent()) return;
-      setErrorMessage((err as Error).message || 'Failed to start desktop environment');
+      setErrorMessage((err as Error).message || t("Failed to start desktop environment"));
     } finally {
       if (mountedRef.current) setIsStarting(false);
     }
@@ -222,12 +227,12 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
           {machineReady && desktopStatus?.running ? (
             <span className="flex items-center text-emerald-400 space-x-1">
               <Monitor className="w-3.5 h-3.5" />
-              <span className="text-[10px] font-bold">XFCE LIVE</span>
+              <span className="text-[10px] font-bold">{t("XFCE LIVE")}</span>
             </span>
           ) : (
             <span className="flex items-center text-zinc-500 space-x-1">
               <Monitor className="w-3.5 h-3.5" />
-              <span className="text-[10px] font-bold">DESKTOP OFF</span>
+              <span className="text-[10px] font-bold">{t("DESKTOP OFF")}</span>
             </span>
           )}
 
@@ -237,7 +242,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
           <button
             onClick={handleToggleTakeover}
             disabled={!machineReady || !desktopStatus?.running}
-            title="Toggle between passive monitoring and human mouse/keyboard control"
+            title={t("Toggle between passive monitoring and human mouse/keyboard control")}
             className={`flex items-center space-x-1 px-1.5 py-0.5 border text-[10px] font-bold transition-colors ${
               !viewOnly
                 ? 'border-swiss-red bg-swiss-red/20 text-white'
@@ -247,12 +252,12 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
             {!viewOnly ? (
               <>
                 <MousePointer className="w-3 h-3 text-swiss-red" />
-                <span>INTERACTIVE</span>
+                <span>{t("INTERACTIVE")}</span>
               </>
             ) : (
               <>
                 <Eye className="w-3 h-3 text-zinc-400" />
-                <span>VIEW-ONLY</span>
+                <span>{t("VIEW-ONLY")}</span>
               </>
             )}
           </button>
@@ -261,8 +266,8 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
           <span className="hidden sm:inline text-zinc-500 text-[10px]">
             {frameWidth}x{frameHeight}
           </span>
-          {tileCount > 2 && <span className="text-zinc-500 text-[10px]" title="Wheel scrolls VM tiles; Alt+wheel scrolls the remote desktop">
-            WHEEL: TILES · ALT+WHEEL: VM
+          {tileCount > 2 && <span className="text-zinc-500 text-[10px]" title={t("Wheel scrolls VM tiles; Alt+wheel scrolls the remote desktop")}>
+            {t("WHEEL: TILES · ALT+WHEEL: VM")}
           </span>}
         </div>
 
@@ -273,7 +278,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
               href={streamUrl}
               target="_blank"
               rel="noreferrer"
-              title="Open full stream viewer in new tab"
+              title={t("Open full stream viewer in new tab")}
               className="p-1 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
             >
               <ExternalLink className="w-3 h-3" />
@@ -281,7 +286,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
           )}
           <button
             onClick={loadDesktop}
-            title="Refresh Desktop Stream"
+            title={t("Refresh Desktop Stream")}
             className="p-1 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
           >
             <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
@@ -294,7 +299,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
         <div className="bg-red-950/60 border-b border-red-800 text-red-300 text-xs font-mono px-3 py-1 flex items-center justify-between">
           <span className="truncate">{errorMessage}</span>
           <button onClick={loadDesktop} className="underline text-[10px] ml-2">
-            Retry
+            {t("Retry")}
           </button>
         </div>
       )}
@@ -304,13 +309,13 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
         {isLoading ? (
           <div className="flex flex-col items-center justify-center space-y-2 text-zinc-500 font-mono text-xs">
             <Loader2 className="w-6 h-6 animate-spin text-swiss-red" />
-            <span>ESTABLISHING DESKTOP STREAM...</span>
+            <span>{t("ESTABLISHING DESKTOP STREAM...")}</span>
           </div>
         ) : !machineReady ? (
           <div role="status" className="max-w-md p-6 text-center space-y-2 border border-amber-800 bg-amber-950/30 font-mono text-xs text-amber-200">
             <AlertTriangle className="w-6 h-6 mx-auto" />
-            <p>VM IS {machineState?.toUpperCase()}</p>
-            <p className="text-zinc-400">Resume or start this VM from Node Inventory, then refresh the desktop stream.</p>
+            <p>{t("VM IS")} {machineState && language === 'ko' ? t(stateLabels[machineState]) : machineState?.toUpperCase()}</p>
+            <p className="text-zinc-400">{t("Resume or start this VM from Node Inventory, then refresh the desktop stream.")}</p>
           </div>
         ) : !desktopStatus?.running ? (
           /* 데스크톱이 아직 켜지지 않은 경우 */
@@ -320,10 +325,10 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
             </div>
             <div className="space-y-1">
               <h3 className="font-mono font-bold text-sm text-zinc-100 uppercase tracking-tight">
-                DESKTOP ENVIRONMENT OFF
+                {t("DESKTOP ENVIRONMENT OFF")}
               </h3>
               <p className="font-mono text-xs text-zinc-500">
-                Start Xfce desktop, Chromium, and VNC frame server on this microVM.
+                {t("Start Xfce desktop, Chromium, and VNC frame server on this microVM.")}
               </p>
             </div>
 
@@ -355,12 +360,12 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
               {isStarting ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
-                  STARTING DESKTOP (Xvfb)...
+                  {t("STARTING DESKTOP (Xvfb)...")}
                 </>
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 mr-2 fill-current" />
-                  START DESKTOP DISPLAY
+                  {t("START DESKTOP DISPLAY")}
                 </>
               )}
             </button>
@@ -377,7 +382,7 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
                 {/* 가상 윈도우 타이틀바 */}
                 <div className="h-6 bg-zinc-800 px-3 flex items-center justify-between border-b border-zinc-700">
                   <span className="font-bold text-[11px] text-zinc-300 truncate">
-                    InstaBox XFCE Desktop [Chromium + VNC Live Stream Simulator]
+                    {t("InstaBox XFCE Desktop [Chromium + VNC Live Stream Simulator]")}
                   </span>
                   <div className="flex space-x-1.5">
                     <div className="w-2.5 h-2.5 bg-zinc-600 rounded-full" />
@@ -391,21 +396,21 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
                     <Monitor className="w-4 h-4" />
                   </div>
                   <div className="font-bold text-zinc-100 text-xs">
-                    GUI DESKTOP STREAM ACTIVE
+                    {t("GUI DESKTOP STREAM ACTIVE")}
                   </div>
                   <p className="text-zinc-500 max-w-sm text-[11px]">
-                    Simulated desktop preview. No live InstaBox stream is connected.
+                    {t("Simulated desktop preview. No live InstaBox stream is connected.")}
                   </p>
                   <div className="neo-tag text-emerald-400 border-emerald-800">
-                    DEMO PREVIEW ONLY
+                    {t("DEMO PREVIEW ONLY")}
                   </div>
                 </div>
               </div>
             </div>
           ) : (
             <div role="status" className="flex h-full w-full items-center justify-center text-center font-mono text-xs text-zinc-500 p-4">
-              {nativeStatus === 'error' ? 'DESKTOP VIEW FAILED — REFRESH OR OPEN EXTERNALLY' :
-                nativeStatus === 'loaded' ? 'DESKTOP VIEW ACTIVE' : 'LOADING DESKTOP VIEW...'}
+              {nativeStatus === 'error' ? t("DESKTOP VIEW FAILED — REFRESH OR OPEN EXTERNALLY") :
+                nativeStatus === 'loaded' ? t("DESKTOP VIEW ACTIVE") : t("LOADING DESKTOP VIEW...")}
             </div>
           )
             }
@@ -413,9 +418,9 @@ export const DesktopScreenView: React.FC<DesktopScreenViewProps> = ({
         ) : (
           <div className="text-center p-6 space-y-2 font-mono text-xs text-zinc-500">
             <AlertTriangle className="w-6 h-6 mx-auto text-amber-500" />
-            <p>STREAM LINK NOT AVAILABLE FOR THIS WORKSPACE KEY</p>
+            <p>{t("STREAM LINK NOT AVAILABLE FOR THIS WORKSPACE KEY")}</p>
             <p className="text-[11px] text-zinc-600">
-              Personal keys can mint stream URLs. For workspace keys, use PTY Terminal or direct VNC stream.
+              {t("Personal keys can mint stream URLs. For workspace keys, use PTY Terminal or direct VNC stream.")}
             </p>
           </div>
         )}

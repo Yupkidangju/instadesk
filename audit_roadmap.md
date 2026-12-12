@@ -12,6 +12,7 @@
 | 감사 5 수정·2.1.3 | 터미널/작업 영역 휠 소유, 포커스·탭 기록, 동봉 Linux 안내와 Windows/Linux 해시 절차 | [finding별 자체 검증](docs/audit/audit_report_5_remediation.md): 생산 브라우저 휠/기록·로컬 100테스트, [태그 CI 43905585612](https://github.com/Yupkidangju/instadesk/actions/runs/43905585612) 4/4 및 [v2.1.3 릴리스](https://github.com/Yupkidangju/instadesk/releases/tag/v2.1.3) 해시 확인 |
 | 감사 6~8·2.2.0 | 멀티세션 타일·신호등 인디케이터·라이브 PTY 동기화/미러링·프리셋, 볼트 Create/Unlock 분기·10회 실패 자동 파기 | [Audit 6](docs/audit/audit_report_6.md)·[Audit 7](docs/audit/audit_report_7.md)·[Audit 8](docs/audit/audit_report_8.md), [태그 CI 44217221914](https://github.com/Yupkidangju/instadesk/actions/runs/44217221914) 4/4 성공 및 [v2.2.0 공개 릴리스](https://github.com/Yupkidangju/instadesk/releases/tag/v2.2.0) 4자산·SHA-256 확인 |
 | 감사 8~9·2.2.1 | API 게이트웨이 `/v1/machines` 경로·식별자 검증, 볼트 동시 제출/카운터 경합 방지, 텔레메트리·Desktop·사이드바 동시성/오류 가드 | [Audit 8](docs/audit/audit_report_8.md)·[Audit 9](docs/audit/audit_report_9.md) (7/7 Verified, 로컬 130테스트 통과) |
+| 감사 10~12·2.3.0 | 작업 공간·언어·서버 메트릭과 다중 입력 보호 | [감사 12](docs/audit/audit_report_12.md)에서 DBG-F028 Verified, PASS WITH KNOWN RISKS. 2026-12-12 사용자 릴리스 요청에 따라 버전·안내를 동기화하고 전체 테스트·빌드·npm 감사 후 main과 태그 CI, 3종 배포 파일과 체크섬을 확인한다. 실서비스 수용은 별도다. |
 | 실 서비스 기능 | 유효한 키로 REST 목록/변경, SSE exec, PTY, Desktop 뷰·제어 및 잠금/재연결 | 목록·PTY·Desktop 영상 및 2.0.6 SPLIT 화면 맞춤 확인. 2.1.1의 5대 PTY·Broadcast는 사용자 성공 보고. 변경 API·Desktop 입력·오류 폴백은 미검증 |
 | 게시 종료 | Pages 워크플로/게시 사이트 및 사용자 개인 Worker 제거, 감사 원본·GitHub 저장소 보존 | Pages API 404, Worker `/health` 404, `main` 푸시 및 Windows CI 통과 |
 

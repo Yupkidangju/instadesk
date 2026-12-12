@@ -1,5 +1,13 @@
 # InstaBox Multi-VM Web Console Design System (Neo-Swiss Style)
 
+## 2026-12-12 현행 작업 공간
+
+사용자 승인 [작업 공간 개편안](docs/design/workspace.md)의 구조·기능군·시각 기준과 spec §4.1, §5.5를 적용한다. 상단 우측에 항상 접근 가능한 톱니바퀴 **설정 → 언어 → 한국어 / English**를 추가한다. 선택 상태와 저장 실패를 표시하고 Esc로 복귀한다. 좁은 폭에서는 아이콘과 접근 가능한 이름을 사용한다. 전송 대상 선택은 다중 제어에서 하고, 타일 보기·세션 선택은 키보드로 조작 가능한 목록을 쓴다. 시안의 가상 표본 전환기는 제품에서 제외한다.
+
+좁은 타일에서도 서버명과 셸 상태를 함께 읽도록 배치한다. 모바일 서버 서랍은 배경을 비활성화하고 내부 대화상자부터 닫는다. 다중 제어는 요청 목록 변경 시 재선택하며 민감한 대상이 있으면 공용 입력을 막는다. 보관함 읽기 오류 화면은 언어 전환과 재시도만 제공한다.
+
+아래 v1.1의 중복 툴바·색·인덱스·고정 푸터는 이전 설계 기록이다.
+
 **Document Version:** 1.1.0  
 **Design Philosophy:** Neo-Swiss International Typographic Style, Functional Cybernetic Control Room  
 

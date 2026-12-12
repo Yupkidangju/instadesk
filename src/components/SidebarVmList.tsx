@@ -1,43 +1,26 @@
-// src/components/SidebarVmList.tsx
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Ellipsis, Filter, Lock, LockOpen, Plus, RefreshCw, Search, Server, Shield, X } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import {
-  Search,
-  Terminal,
-  Monitor,
-  Play,
-  Pause,
-  Power,
-  Trash2,
-  Server,
-  Layers,
-  Plus,
-} from 'lucide-react';
-import { InstaboxMachine, MachineState } from '../types/instabox';
+import { InstaboxMachine } from '../types/instabox';
+import { stateLabels, useText } from '../i18n';
+import { Panel } from './Panel';
+import { jumpToTile } from './HeaderBar';
 
-interface SidebarVmListProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export const SidebarVmList: React.FC<SidebarVmListProps> = ({ isOpen, onClose }) => {
-  const {
-    machines,
-    searchQuery,
-    setSearchQuery,
-    stateFilter,
-    setStateFilter,
-    profileFilter,
-    setProfileFilter,
-    profiles,
-    profileErrors,
-    tiles,
-    sessionActivities,
-    addTile,
-    addNextSessionTile,
-    controlMachine,
-    deleteMachine,
-  } = useAppStore();
+const keyOf = (m: InstaboxMachine) => m.profileId + ':' + m.id;
+export function SidebarVmList({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const s = useAppStore();
+  const t = useText();
+  const [menu, setMenu] = useState<'filter' | 'refresh' | 'manage' | null>(null);
+  const [key, setKey] = useState('');
+  const selected = s.machines.find(m => keyOf(m) === key);
+  const close = () => { setMenu(null); setActionError(null); };
+  const open = (m: InstaboxMachine) => { setKey(keyOf(m)); setMenu('manage'); };
+  const { machines, searchQuery, stateFilter, profileFilter, controlMachine, deleteMachine } = s;
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    search.current?.focus();
+  }, [isOpen]);
 
   const [pendingKeys, setPendingKeys] = useState<Set<string>>(() => new Set());
   const pendingKeysRef = useRef<Set<string>>(new Set());
@@ -72,42 +55,6 @@ export const SidebarVmList: React.FC<SidebarVmListProps> = ({ isOpen, onClose })
     return true;
   });
 
-  const getStatusBadge = (state: MachineState) => {
-    switch (state) {
-      case 'running':
-        return (
-          <span className="neo-tag text-emerald-400 border-emerald-900/80 bg-emerald-950/40">
-            ● RUNNING
-          </span>
-        );
-      case 'suspended':
-        return (
-          <span className="neo-tag text-amber-400 border-amber-900/80 bg-amber-950/40">
-            ▲ PAUSED
-          </span>
-        );
-      case 'stopped':
-        return (
-          <span className="neo-tag text-zinc-400 border-zinc-800 bg-zinc-900">
-            ■ STOPPED
-          </span>
-        );
-      case 'starting':
-      case 'resuming':
-        return (
-          <span className="neo-tag text-cyan-400 border-cyan-900/80 bg-cyan-950/40 animate-pulse">
-            ◌ BOOTING
-          </span>
-        );
-      default:
-        return (
-          <span className="neo-tag text-zinc-500 border-zinc-800">
-            {state.toUpperCase()}
-          </span>
-        );
-    }
-  };
-
   const handleAction = async (e: React.MouseEvent, m: InstaboxMachine, action: 'start' | 'stop' | 'suspend' | 'resume') => {
     e.stopPropagation();
     const key = `${m.profileId}:${m.id}`;
@@ -117,7 +64,7 @@ export const SidebarVmList: React.FC<SidebarVmListProps> = ({ isOpen, onClose })
     try {
       await controlMachine(m.id, m.profileId, action);
     } catch (err: unknown) {
-      setActionError(`${m.name} (${action}): ${err instanceof Error ? err.message : 'Action failed'}`);
+      setActionError(`${m.name} (${action}): ${err instanceof Error ? err.message : t('Action failed')}`);
     } finally {
       setPending(key, false);
     }
@@ -127,283 +74,137 @@ export const SidebarVmList: React.FC<SidebarVmListProps> = ({ isOpen, onClose })
     e.stopPropagation();
     const key = `${m.profileId}:${m.id}`;
     if (pendingKeysRef.current.has(key)) return;
-    if (!confirm(`Are you sure you want to permanently delete machine ${m.name}? This cannot be undone.`)) return;
+    if (!confirm([m.profileLabel, m.name, m.id, t('Permanently delete this server? This cannot be undone.')].join('\n'))) return;
     setPending(key, true);
     setActionError(null);
     try {
       await deleteMachine(m.id, m.profileId, m.name);
     } catch (err: unknown) {
-      setActionError(`${m.name} (delete): ${err instanceof Error ? err.message : 'Delete failed'}`);
+      setActionError(`${m.name} (delete): ${err instanceof Error ? err.message : t('Delete failed')}`);
     } finally {
       setPending(key, false);
     }
   };
 
-  return (
-    <aside id="node-inventory" className={`${isOpen ? 'flex' : 'hidden'} absolute inset-y-0 left-0 z-30 w-[min(20rem,calc(100vw-2rem))] lg:static lg:flex lg:w-72 flex-shrink-0 bg-zinc-950 border-r border-zinc-800 flex-col h-full overflow-hidden select-none`}>
-      {/* 1. 사이드바 헤더 및 인덱스 */}
-      <div className="p-3 border-b border-zinc-800 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-1.5 font-mono text-xs font-bold tracking-wider text-zinc-300">
-            <span className="text-swiss-red">02</span>
-            <span>//</span>
-            <span>NODE_INVENTORY</span>
-          </div>
-          <span className="neo-tag text-zinc-400">
-            {filteredMachines.length} / {machines.length}
-          </span>
-          <button type="button" onClick={onClose} className="neo-btn lg:hidden px-2 py-1" aria-label="Close node inventory">CLOSE</button>
-        </div>
+  const groups = new Map<string, InstaboxMachine[]>();
+  for (const m of filteredMachines) {
+    if (!groups.has(m.profileId)) groups.set(m.profileId, []);
+    groups.get(m.profileId)!.push(m);
+  }
+  const pending = pendingKeys.has(key);
+  function visit(m: InstaboxMachine, kind: 'focus' | 'terminal' | 'desktop' | 'add') {
+    if (m.state !== 'running') return open(m);
+    const existing = s.tiles.find(tile => tile.profileId === m.profileId && tile.machineId === m.id);
+    close();
+    onClose();
+    if (kind === 'focus' && existing) return jumpToTile(existing.tileId);
+    if (kind === 'add') s.addNextSessionTile(m.id, m.profileId);
+    else s.addTile(m.id, m.profileId, kind === 'focus' ? 'terminal' : kind);
+    const id = useAppStore.getState().focusedTileId;
+    if (id) jumpToTile(id);
+  }
 
-        {Object.entries(profileErrors).length > 0 && (
-          <div role="status" className="border border-amber-800 bg-amber-950/50 p-2 text-[11px] text-amber-200">
-            {Object.entries(profileErrors).map(([id, error]) => (
-              <p key={id}>{profiles.find((profile) => profile.id === id)?.label ?? id}: {error}</p>
-            ))}
-          </div>
-        )}
+  function containTab(event: React.KeyboardEvent<HTMLElement>) {
+    if (!isOpen || event.key !== 'Tab' || !event.currentTarget.contains(event.target as Node)) return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:enabled, input:enabled, select:enabled, a[href], [tabindex="0"]'
+    )).filter(element => element.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (first && last && event.target === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
 
-        {actionError && (
-          <div role="alert" className="border border-red-800 bg-red-950/60 p-2 text-[11px] text-red-200 flex items-start justify-between gap-2">
-            <span className="break-words">{actionError}</span>
-            <button
-              type="button"
-              onClick={() => setActionError(null)}
-              aria-label="Dismiss machine action error"
-              className="text-red-300 hover:text-white font-bold flex-shrink-0"
-            >
-              ×
+  return <aside id="node-inventory" onKeyDown={containTab} className={`inventory ${isOpen ? 'flex' : 'hidden'} lg:flex`}>
+    <div className="flex items-center gap-1 px-3 pt-3">
+      <h2 className="flex-1 font-semibold pl-1">{t('Servers')} <small className="text-slate-400">{filteredMachines.length}</small></h2>
+      <button className="ic" title={t('Refresh settings')} onClick={() => setMenu('refresh')}><RefreshCw className={s.isLoadingMachines ? 'animate-spin' : ''} /></button>
+      <button className="ic" title={t('New server')} onClick={() => {
+        onClose();
+        if (s.isDemoMode || (s.isVaultUnlocked && s.profiles.length)) s.openCreateVmModal();
+        else s.openApiKeyModal();
+      }}><Plus /></button>
+      <button className="ic lg:!hidden" aria-label={t('Close servers')} onClick={onClose}><X /></button>
+    </div>
+    <div className="flex gap-1 px-3 my-3">
+      <label className="entry flex items-center gap-2 flex-1"><Search />
+        <input type="search" className="min-w-0 w-full bg-transparent" ref={search} placeholder={t('Search servers')}
+          aria-label={t('Search servers')} value={searchQuery} onChange={e => s.setSearchQuery(e.target.value)} /></label>
+      <button className="ic" aria-pressed={stateFilter !== 'all' || profileFilter !== 'all'} title={t('Filters')} onClick={() => setMenu('filter')}><Filter /></button>
+    </div>
+    <div className="overflow-y-auto min-h-0 flex-1 px-2">
+      {Object.entries(s.profileErrors).map(([id, error]) => <p role="alert" key={id} className="text-amber-300 break-words p-2 text-xs">
+        {s.profiles.find(p => p.id === id)?.label ?? id} · {error}
+      </p>)}
+      {!groups.size && <p className="text-slate-400 text-center py-8">{t('No matching servers')}</p>}
+      {Array.from(groups, ([id, group]) => <section key={id} className="mb-5">
+        <h3 className="text-xs text-slate-400 px-2 py-1 break-words">{id.startsWith('demo-') ? t('Demo') : group[0].profileLabel}</h3>
+        {group.map(m => {
+          const sessions = s.tiles.filter(tile => tile.profileId === id && tile.machineId === m.id);
+          const active = sessions.find(tile => tile.tileId === s.focusedTileId);
+          return <div key={m.id} className={`server-row ${active ? 'selected' : ''}`}>
+            <button className="flex gap-3 items-center flex-1 min-w-0 text-left p-2" onClick={() => visit(m, 'focus')}>
+              <Server />
+              <span className="min-w-0 break-words"><strong className="font-semibold">{m.name}</strong>
+                <small className="block text-slate-300 mt-0.5"><i className={'signal ' + m.state} /> {t(stateLabels[m.state])}
+                  {sessions.length > 0 && ' · ' + sessions.map(tile => tile.terminalSessionName).join(', ')}</small>
+              </span>
             </button>
-          </div>
-        )}
-
-        {/* 검색창 */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="FILTER BY NAME OR ID..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-zinc-900 border border-zinc-800 text-xs font-mono pl-8 pr-2 py-1.5 text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors"
-          />
-        </div>
-
-        {/* 상태 필터 칩 */}
-        <div className="flex items-center space-x-1">
-          {(['all', 'running', 'suspended', 'stopped'] as const).map((filter) => (
-            <button
-              key={filter}
-              onClick={() => setStateFilter(filter)}
-              className={`flex-1 py-1 font-mono text-[10px] uppercase font-bold tracking-wider border transition-colors ${
-                stateFilter === filter
-                  ? 'border-zinc-500 bg-zinc-800 text-white'
-                  : 'border-zinc-900 bg-zinc-950 text-zinc-500 hover:text-zinc-300'
-              }`}
-            >
-              {filter}
-            </button>
-          ))}
-        </div>
-
-        {/* 프로필 선택기 */}
-        {profiles.length > 1 && (
-          <div className="flex items-center space-x-1 border border-zinc-800 bg-zinc-900 px-2 py-1">
-            <Layers className="w-3 h-3 text-zinc-500" />
-            <select
-              value={profileFilter}
-              onChange={(e) => setProfileFilter(e.target.value)}
-              className="bg-transparent font-mono text-[11px] text-zinc-300 w-full focus:outline-none cursor-pointer"
-            >
-              <option value="all" className="bg-zinc-900 text-zinc-200">ALL WORKSPACES</option>
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id} className="bg-zinc-900 text-zinc-200">
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+            <button className="ic" aria-label={t('Manage') + ' ' + m.name} onClick={() => open(m)}><Ellipsis /></button>
+          </div>;
+        })}
+      </section>)}
+    </div>
+    <div className="flex flex-wrap gap-1 border-t border-slate-700 p-2">
+      <button className="ctl flex-1" onClick={() => { onClose(); s.openApiKeyModal(); }}><Shield />{t('Key vault')}</button>
+      <button className="ic" title={s.isVaultUnlocked ? t('Lock vault') : s.isVaultInitialized ? t('Unlock vault') : t('SET MASTER KEY')}
+        onClick={() => { onClose(); if (s.isVaultUnlocked) s.lockVault(); else s.openUnlockModal(); }}>
+        {s.isVaultUnlocked ? <LockOpen className="text-teal-300" /> : <Lock />}</button>
+    </div>
+    {menu === 'filter' && <Panel title={t('Filters')} close={close}>
+      <div className="flex flex-wrap gap-2">{(['all', 'running', 'suspended', 'stopped'] as const).map(state =>
+        <button key={state} className="ctl" aria-pressed={state === stateFilter} onClick={() => s.setStateFilter(state)}>
+          {state === 'all' ? t('All') : t(stateLabels[state])}
+        </button>)}</div>
+      <select className="entry w-full" aria-label={t('Profile')} value={profileFilter} onChange={e => s.setProfileFilter(e.target.value)}>
+        <option value="all">{t('All profiles')}</option>
+        {Array.from(new Map(machines.map(m => [m.profileId, m.profileLabel])), ([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+    </Panel>}
+    {menu === 'refresh' && <Panel title={t('Refresh settings')} close={close}>
+      <label className="flex items-center justify-between">{t('Server list interval')}
+        <select className="entry" value={s.autoRefreshInterval} onChange={e => s.setAutoRefreshInterval(Number(e.target.value))}>
+          {[5, 10, 30, 0].map(n => <option key={n} value={n}>{n ? n + ' s' : t('Off')}</option>)}
+        </select>
+      </label>
+      <button className="ctl" disabled={s.isLoadingMachines} onClick={() => void s.refreshMachines()}><RefreshCw />{t('Refresh')} {s.lastSyncedAt?.toLocaleTimeString()}</button>
+    </Panel>}
+    {menu === 'manage' && selected && <Panel title={selected.name} close={close}>
+      <p className="break-words">{selected.profileLabel} · {t(stateLabels[selected.state])}<br />{selected.id}</p>
+      <p>{selected.spec.vcpus} vCPU · {selected.spec.memMiB} MiB · {selected.spec.persistentDiskGiB} GiB</p>
+      <div className="flex gap-2 flex-wrap">
+        <button className="ctl" onClick={() => void navigator.clipboard.writeText(selected.id).catch(() => setActionError(t('Copy failed')))}>{t('Copy ID')}</button>
+        {selected.state === 'running' && <>
+          <button className="ctl" onClick={() => visit(selected, 'terminal')}>{t('Terminal')}</button>
+          <button className="ctl" onClick={() => visit(selected, 'desktop')}>{t('Desktop')}</button>
+          <button className="ctl" onClick={() => visit(selected, 'add')}>{t('New session')}</button>
+        </>}
       </div>
-
-      {/* 2. 머신 카드 리스트 */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-2">
-        {filteredMachines.length === 0 ? (
-          <div className="py-12 text-center text-zinc-600 font-mono text-xs space-y-2">
-            <Server className="w-6 h-6 mx-auto text-zinc-700" />
-            <p>NO NODES FOUND</p>
-          </div>
-        ) : (
-          filteredMachines.map((m) => {
-            const isRunning = m.state === 'running';
-            const isSuspended = m.state === 'suspended';
-            const isStopped = m.state === 'stopped';
-            const isBusy = pendingKeys.has(`${m.profileId}:${m.id}`);
-            const vmTiles = tiles.filter((t) => t.machineId === m.id && t.profileId === m.profileId);
-
-            return (
-              <div
-                key={`${m.profileId}-${m.id}`}
-                onClick={() => { addTile(m.id, m.profileId, 'terminal'); onClose(); }}
-                className="group border border-zinc-800 bg-zinc-950 p-2.5 hover:border-zinc-600 transition-all cursor-pointer relative"
-              >
-                {/* 상단 라인: 상태 & 프로필 라벨 */}
-                <div className="flex items-center justify-between mb-1.5">
-                  {getStatusBadge(m.state)}
-                  <span className="font-mono text-[10px] text-zinc-500 truncate max-w-[120px]">
-                    {m.profileLabel}
-                  </span>
-                </div>
-
-                {/* 머신 이름 & ID */}
-                <div className="flex items-baseline justify-between">
-                  <h4 className="font-mono font-bold text-sm text-zinc-100 group-hover:text-swiss-red transition-colors tracking-tight truncate">
-                    {m.name}
-                  </h4>
-                </div>
-                <div className="font-mono text-[10px] text-zinc-500 mb-2 truncate">
-                  ID: {m.id}
-                </div>
-
-                {/* 메타 스펙 바 */}
-                <div className="flex items-center space-x-2 font-mono text-[10px] text-zinc-400 bg-zinc-900/70 p-1 border border-zinc-900 mb-2">
-                  <span>{m.spec.vcpus} vCPU</span>
-                  <span>·</span>
-                  <span>{Math.round(m.spec.memMiB / 1024)} GiB</span>
-                  <span>·</span>
-                  <span>{m.spec.persistentDiskGiB}G SSD</span>
-                </div>
-
-                {vmTiles.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mb-2">
-                    {vmTiles.map((t) => {
-                      const act = sessionActivities[t.tileId]?.status ?? 'disconnected';
-                      const dotClass =
-                        act === 'running'
-                          ? 'bg-red-500 animate-pulse'
-                          : act === 'prompt'
-                            ? 'bg-amber-400 animate-pulse'
-                            : act === 'idle'
-                              ? 'bg-emerald-500'
-                              : 'bg-zinc-600';
-                      return (
-                        <span
-                          key={t.tileId}
-                          className="inline-flex items-center space-x-1 px-1.5 py-0.5 text-[9px] font-mono border border-zinc-800 bg-zinc-900 text-zinc-300"
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
-                          <span>{t.terminalSessionName.toUpperCase()}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* 하단 제어 버튼 행 */}
-                <div className="flex items-center justify-between pt-1 border-t border-zinc-900">
-                  <div className="flex items-center space-x-1">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addTile(m.id, m.profileId, 'terminal');
-                        onClose();
-                      }}
-                      title="Open Terminal Pane"
-                      className="neo-btn px-2 py-0.5 text-[10px] hover:text-white"
-                    >
-                      <Terminal className="w-3 h-3 mr-1 text-emerald-400" />
-                      TERM
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addTile(m.id, m.profileId, 'desktop');
-                        onClose();
-                      }}
-                      title="Open Desktop Screen Stream"
-                      className="neo-btn px-2 py-0.5 text-[10px] hover:text-white"
-                    >
-                      <Monitor className="w-3 h-3 mr-1 text-swiss-red" />
-                      DESK
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addNextSessionTile(m.id, m.profileId, 'terminal');
-                        onClose();
-                      }}
-                      title="Open another session tile (main / agent / aux) for this VM"
-                      className="neo-btn px-1.5 py-0.5 text-[10px] hover:text-white"
-                    >
-                      <Plus className="w-3 h-3 mr-0.5 text-emerald-400" />
-                      SESS
-                    </button>
-                  </div>
-
-                  {/* 전원 제어 아이콘 */}
-                  <div className="flex items-center space-x-1">
-                    {isRunning && (
-                      <button
-                        onClick={(e) => handleAction(e, m, 'suspend')}
-                        disabled={isBusy}
-                        title="Pause / Suspend"
-                        className="p-1 text-zinc-400 hover:text-amber-400 hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        <Pause className="w-3 h-3" />
-                      </button>
-                    )}
-                    {isSuspended && (
-                      <button
-                        onClick={(e) => handleAction(e, m, 'resume')}
-                        disabled={isBusy}
-                        title="Resume"
-                        className="p-1 text-zinc-400 hover:text-emerald-400 hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        <Play className="w-3 h-3" />
-                      </button>
-                    )}
-                    {isStopped && (
-                      <button
-                        onClick={(e) => handleAction(e, m, 'start')}
-                        disabled={isBusy}
-                        title="Start"
-                        className="p-1 text-zinc-400 hover:text-emerald-400 hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        <Play className="w-3 h-3" />
-                      </button>
-                    )}
-                    {isRunning && (
-                      <button
-                        onClick={(e) => handleAction(e, m, 'stop')}
-                        disabled={isBusy}
-                        title="Stop / Shutdown"
-                        className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        <Power className="w-3 h-3" />
-                      </button>
-                    )}
-                    <button
-                      onClick={(e) => handleDelete(e, m)}
-                      disabled={isBusy}
-                      title="Terminate Machine"
-                      className="p-1 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })
-        )}
+      <hr />
+      <div className="flex gap-2">
+        {selected.state === 'running' && <>
+          <button className="ctl" title={t('Pause / Suspend')} disabled={pending} onClick={e => handleAction(e, selected, 'suspend')}>{t('Suspend')}</button>
+          <button className="ctl" disabled={pending} onClick={e => handleAction(e, selected, 'stop')}>{t('Stop')}</button>
+        </>}
+        {selected.state === 'suspended' && <button className="ctl" disabled={pending} onClick={e => handleAction(e, selected, 'resume')}>{t('Resume')}</button>}
+        {selected.state === 'stopped' && <button className="ctl" disabled={pending} onClick={e => handleAction(e, selected, 'start')}>{t('Start')}</button>}
       </div>
-
-      {/* 3. 사이드바 푸터 */}
-      <div className="p-2.5 border-t border-zinc-800 font-mono text-[10px] text-zinc-500 flex items-center justify-between">
-        <span>STATUS: READY</span>
-        <span>TCP/WSS GATEWAY</span>
-      </div>
-    </aside>
-  );
-};
+      {actionError && <p role="alert" className="text-amber-300">{actionError}</p>}
+      <details><summary className="cursor-pointer text-red-300">{t('Permanent deletion')}</summary>
+        <button disabled={pending} className="ctl mt-3" onClick={e => handleDelete(e, selected)}>{t('Delete server')}</button>
+      </details>
+    </Panel>}
+  </aside>;
+}

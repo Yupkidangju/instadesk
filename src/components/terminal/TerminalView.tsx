@@ -5,7 +5,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { instaboxClient } from '../../services/instaboxClient';
-import { RefreshCw, Trash2, Wifi, WifiOff } from 'lucide-react';
+import { textNow, useText } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { describeTerminalFailure, retryDelayMs, type TerminalFailure } from './terminalRetry';
 import { workspaceWheelDelta } from './terminalWheelPolicy';
@@ -18,7 +18,7 @@ interface TerminalViewProps {
   machineId: string;
   profileId: string;
   sessionName: string;
-  onSessionChange: (session: string) => void;
+  onSessionChange?: (session: string) => void;
 }
 
 export const TerminalView: React.FC<TerminalViewProps> = ({
@@ -26,29 +26,22 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
   machineId,
   profileId,
   sessionName,
-  onSessionChange,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
 
   const [status, setStatus] = useState<'connecting' | 'negotiating' | 'connected' | 'disconnected'>('connecting');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [failure, setFailure] = useState<TerminalFailure | null>(null);
   const [retryGeneration, setRetryGeneration] = useState(0);
-  const [retryInfo, setRetryInfo] = useState<string | null>(null);
+  const [retryInfo, setRetryInfo] = useState<{ attempt: number; seconds: number } | null>(null);
   const retryAttemptRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectRef = useRef<() => void>(() => {});
   const clearRef = useRef<() => void>(() => {});
   const skipNextHistorySaveRef = useRef(false);
-  const tileCount = useAppStore((state) => state.tiles.length);
-  const isMirrored = useAppStore((state) => state.isKeystrokeMirroring && state.syncedTileIds.includes(tileId));
-  const isSensitiveMirrorPaused = useAppStore((state) =>
-    Boolean(
-      state.sessionActivities[tileId]?.isSensitive ||
-        state.syncedTileIds.some((id) => state.sessionActivities[id]?.isSensitive)
-    )
-  );
+  const t = useText();
+  const errorMessage = failure && describeTerminalFailure(failure, t);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -83,11 +76,11 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
       fontSize: 13,
       lineHeight: 1.25,
       theme: {
-        background: '#09090b',
+        background: '#0c1015',
         foreground: '#f4f4f5',
-        cursor: '#e53935', // Swiss Red cursor
-        cursorAccent: '#ffffff',
-        selectionBackground: 'rgba(229, 57, 53, 0.3)',
+        cursor: '#67daca',
+        cursorAccent: '#101318',
+        selectionBackground: 'rgba(103, 218, 202, 0.3)',
         black: '#18181b',
         red: '#ef4444',
         green: '#10b981',
@@ -126,7 +119,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
     const bridge = window.instadeskDesktop;
     const tracker = new SessionActivityTracker();
     const demoTimers = new Set<ReturnType<typeof setTimeout>>();
-    let sendLocalInput: (data: string) => boolean = () => false;
+    let sendLocalInput: (data: string) => boolean | Promise<boolean> = () => false;
 
     const publishActivity = (info: ReturnType<SessionActivityTracker['getState']>) => {
       if (!isDisposed) useAppStore.getState().setSessionActivity(tileId, info);
@@ -150,11 +143,11 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
       useAppStore.getState().releaseSession(tileId);
       publishActivity(tracker.markDisconnected());
       setStatus('disconnected');
-      setErrorMessage(describeTerminalFailure(failure));
+      setFailure(failure);
       const nextAttempt = retryAttemptRef.current + 1;
       const delay = retryDelayMs(failure, nextAttempt);
       if (delay !== null && useAppStore.getState().isVaultUnlocked) {
-        setRetryInfo(`Retry ${nextAttempt}/3 in ${Math.ceil(delay / 1000)}s`);
+        setRetryInfo({ attempt: nextAttempt, seconds: Math.ceil(delay / 1000) });
         retryTimerRef.current = setTimeout(() => {
           retryTimerRef.current = null;
           if (isDisposed || !useAppStore.getState().isVaultUnlocked ||
@@ -165,31 +158,22 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
       } else setRetryInfo(null);
     };
 
-    const shouldMirrorInput = () => {
+    // 같은 선택 객체가 유지된 동안만 원본 입력의 수락 결과를 다른 셸에 전달한다.
+    const mirrorTargets = () => {
       const { isKeystrokeMirroring, syncedTileIds, sessionActivities } = useAppStore.getState();
-      if (!isKeystrokeMirroring || !syncedTileIds.includes(tileId)) return false;
-      const sensitiveActive =
-        tracker.getState().isSensitive ||
-        syncedTileIds.some((id) => sessionActivities[id]?.isSensitive);
-      return !sensitiveActive;
-    };
-
-    const mirrorIfAllowed = (data: string, allowed: boolean) => {
-      if (!allowed) return;
-      const { isKeystrokeMirroring, syncedTileIds } = useAppStore.getState();
-      if (isKeystrokeMirroring && syncedTileIds.includes(tileId)) {
-        terminalRegistry.mirrorInput(tileId, data, syncedTileIds);
-      }
+      if (!isKeystrokeMirroring || !syncedTileIds.includes(tileId)) return;
+      if (tracker.getState().isSensitive || syncedTileIds.some(id => sessionActivities[id]?.isSensitive)) return;
+      return syncedTileIds;
     };
 
     // 2. 터미널 연결 시작
     const connectTerminal = async () => {
       setStatus('connecting');
-      setErrorMessage(null);
+      setFailure(null);
       setRetryInfo(null);
       publishActivity({ status: 'disconnected', updatedAt: Date.now() });
 
-      term.writeln('\x1b[38;5;244m[INSTABOX DECK] Initializing terminal PTY session...\x1b[0m');
+      term.writeln('\x1b[38;5;244m[InstaDesk] ' + textNow('Initializing terminal PTY session...') + '\x1b[0m');
 
       // 데모 모드 가상 PTY 시뮬레이터
       if (profileId.startsWith('demo-')) {
@@ -317,11 +301,13 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
           if (awaitingConfirm !== 'password') term.write(ch);
         };
 
-        const handleDemoData = (data: string): boolean => {
+        const handleDemoData = (data: string, targets?: string[]): boolean => {
           if (!demoReady || isDisposed) return false;
           // 방향키 등 ANSI 이스케이프 시퀀스는 데모 줄 버퍼를 오염시키지 않도록 무시한다.
           if (data.length > 1 && data.startsWith('\u001b[')) return true;
 
+          // 첫 셸의 Enter로 요청 집합이 해제되기 전에 같은 입력을 한 번만 전달한다.
+          if (targets) void terminalRegistry.mirrorInput(tileId, data, targets);
           for (let i = 0; i < data.length; i += 1) {
             const ch = data[i];
             if (ch === '\r' && data[i + 1] === '\n') {
@@ -340,14 +326,10 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
           if (isDisposed) return;
           demoReady = true;
           setStatus('connected');
-          term.writeln('\x1b[1;32m● CONNECTED TO DEMO MICROVM GATEWAY (xterm-256color)\x1b[0m');
-          term.writeln('\x1b[90mSession: ' + sessionName + ' | Host: instabox-' + machineId + '\x1b[0m\n');
+          term.writeln('\x1b[1;32m● ' + textNow('Connected to the demo server') + '\x1b[0m');
+          term.writeln('\x1b[90m' + textNow('Session') + ': ' + sessionName + ' | ' + textNow('Host') + ': instabox-' + machineId + '\x1b[0m\n');
           writeDemoOutput(promptLine);
-          term.onData((data) => {
-            const allowMirror = shouldMirrorInput();
-            handleDemoData(data);
-            mirrorIfAllowed(data, allowMirror);
-          });
+          term.onData(data => handleDemoData(data, mirrorTargets()));
         }, 300);
         return;
       }
@@ -366,13 +348,27 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
         }
 
         if (bridge) {
-          sendLocalInput = (data: string) => {
+          const sendRemoteInput = async (data: string, targets?: string[]) => {
             if (!ready || failed || isDisposed) return false;
-            const act = tracker.recordInput(data);
-            if (act) publishActivity(act);
-            void bridge.sendTerminal(tileId, data).catch(() => {});
+            const before = tracker.getState();
+            try {
+              await bridge.sendTerminal(tileId, data);
+            } catch {
+              return false;
+            }
+            if (failed || isDisposed) return true;
+            // IPC 대기 동안 외부 출력·잠금·재선택이 원래 그룹을 무효화할 수 있다.
+            if (targets && targets === mirrorTargets()) {
+              void terminalRegistry.mirrorInput(tileId, data, targets);
+            }
+            // 수락보다 먼저 도착한 새 프롬프트를 실행 중 상태로 덮지 않는다.
+            if (tracker.getState() === before) {
+              const act = tracker.recordInput(data);
+              if (act) publishActivity(act);
+            }
             return true;
           };
+          sendLocalInput = sendRemoteInput;
           unregisterDesktop = bridge.onTerminalEvent((event) => {
             if (isDisposed || event.id !== tileId) return;
             if (event.type === 'open') {
@@ -384,7 +380,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
               retryAttemptRef.current = 0;
               useAppStore.getState().activateSession(tileId);
               publishActivity(tracker.markConnected());
-              term.writeln('\x1b[1;32m● CONNECTED TO INSTABOX PTY GATEWAY\x1b[0m\r\n');
+              term.writeln('\x1b[1;32m● ' + textNow('Connected to InstaBox') + '\x1b[0m\r\n');
               void bridge.resizeTerminal(tileId, term.cols, term.rows).catch(() => {});
             } else if (event.type === 'data') {
               if (!failed && event.data) {
@@ -396,7 +392,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
               useAppStore.getState().releaseSession(tileId);
               publishActivity(tracker.markDisconnected());
               setStatus('disconnected');
-              term.writeln(`\r\n\x1b[33m[Session exited with code ${event.exitCode ?? 'unknown'}]\x1b[0m`);
+              term.writeln(`\r\n\x1b[33m[${textNow('Session exited with code')} ${event.exitCode ?? textNow('Unknown')}]\x1b[0m`);
               void bridge.closeTerminal(tileId);
             } else if (event.type === 'error') {
               fail(event);
@@ -407,10 +403,7 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
           });
           await bridge.openTerminal({ id: tileId, profileId, sessionName, url, protocols: protocols ?? [] });
           if (isDisposed) { void bridge.closeTerminal(tileId); return; }
-          term.onData((data) => {
-            const allowMirror = shouldMirrorInput();
-            if (sendLocalInput(data)) mirrorIfAllowed(data, allowMirror);
-          });
+          term.onData(data => sendRemoteInput(data, mirrorTargets()));
           term.onResize(({ cols, rows }) => { void bridge.resizeTerminal(tileId, cols, rows).catch(() => {}); });
           return;
         }
@@ -496,86 +489,20 @@ export const TerminalView: React.FC<TerminalViewProps> = ({
   clearRef.current = handleClear;
 
   return (
-    <div data-terminal-panel className="flex flex-col h-full bg-[#09090b] overflow-hidden select-text">
-      {/* 서브 툴바 */}
-      <div className="min-h-8 bg-zinc-950 border-b border-zinc-800 px-2 py-1 flex flex-wrap items-center justify-between gap-1 text-xs font-mono select-none flex-shrink-0">
-        <div className="flex flex-wrap items-center gap-1 min-w-0">
-          {status === 'connected' ? (
-            <span className="flex items-center text-emerald-400 space-x-1">
-              <Wifi className="w-3 h-3" />
-              <span className="text-[10px] font-bold">PTY LIVE</span>
-            </span>
-          ) : (
-            <span className="flex items-center text-amber-400 space-x-1">
-              <WifiOff className="w-3 h-3" />
-              <span className="text-[10px] font-bold">{status.toUpperCase()}</span>
-            </span>
-          )}
-
-          <span className="text-zinc-600">|</span>
-
-          {tileCount > 1 && <span className="text-zinc-500 text-[10px]" title="Wheel scrolls terminal history; Shift+wheel scrolls VM tiles">
-            WHEEL: TERM · SHIFT+WHEEL: TILES
-          </span>}
-
-          {isMirrored && (
-            <span
-              className={`px-1.5 py-0.5 text-[10px] font-bold border ${
-                isSensitiveMirrorPaused
-                  ? 'border-amber-600 bg-amber-950/50 text-amber-200'
-                  : 'border-swiss-red bg-swiss-red/20 text-red-300'
-              }`}
-            >
-              {isSensitiveMirrorPaused ? 'MIRROR PAUSED (SECRET)' : 'SYNC MIRROR'}
-            </span>
-          )}
-
-          {/* 세션 선택 */}
-          <div className="flex items-center space-x-1">
-            <span className="text-zinc-500 text-[10px]">SESSION:</span>
-            {(['main', 'agent', 'aux'] as const).map((s) => (
-              <button
-                key={s}
-                onClick={() => onSessionChange(s)}
-                className={`px-1.5 py-0.5 text-[10px] font-bold border transition-colors ${
-                  sessionName === s
-                    ? 'border-swiss-red bg-swiss-red/20 text-white'
-                    : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {s.toUpperCase()}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center space-x-1">
-          <button
-            onClick={handleClear}
-            title="Clear Terminal Output"
-            className="p-1 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-          >
-            <Trash2 className="w-3 h-3" />
-          </button>
-          <button
-            onClick={handleReconnect}
-            title="Reconnect Terminal Session"
-            className="p-1 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
-          >
-            <RefreshCw className="w-3 h-3" />
-          </button>
-        </div>
-      </div>
-
+    <div data-terminal-panel className="flex flex-col h-full bg-[#0c1015] overflow-hidden select-text">
+      {status !== 'connected' && !errorMessage && <div className="flex items-center justify-between text-slate-300 px-3 text-xs">
+        {status === 'disconnected' ? t('Disconnected') : t('Connecting…')}
+        {status === 'disconnected' && <button className="ctl" onClick={handleReconnect}>{t('Reconnect')}</button>}
+      </div>}
       {/* 에러 바 */}
       {errorMessage && (
         <div className="bg-red-950/60 border-b border-red-800 text-red-300 text-xs font-mono px-3 py-1.5 flex items-center justify-between">
-          <span>{errorMessage}{retryInfo ? ` · ${retryInfo}` : ''}</span>
+          <span>{errorMessage}{retryInfo && ` · ${t('Retry')} ${retryInfo.attempt}/3 · ${retryInfo.seconds}s`}</span>
           <button
             onClick={handleReconnect}
             className="underline hover:text-white ml-2 text-[10px]"
           >
-            Retry
+            {t('Retry')}
           </button>
         </div>
       )}

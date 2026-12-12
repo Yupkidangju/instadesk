@@ -1,3 +1,4 @@
+import { useText } from '../../i18n';
 // src/components/terminal/ExecRunnerView.tsx
 import React, { useState, useRef, useEffect } from 'react';
 import { instaboxClient } from '../../services/instaboxClient';
@@ -10,6 +11,7 @@ interface ExecRunnerViewProps {
 }
 
 export const ExecRunnerView: React.FC<ExecRunnerViewProps> = ({ machineId, profileId }) => {
+  const t = useText();
   const [cmd, setCmd] = useState('uname -a && free -h');
   const [cwd, setCwd] = useState('/data/home');
   const [isRunning, setIsRunning] = useState(false);
@@ -76,7 +78,7 @@ export const ExecRunnerView: React.FC<ExecRunnerViewProps> = ({ machineId, profi
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       setIsRunning(false);
-      setOutputLines((prev) => [...prev, { type: 'info', text: '[Execution cancelled by user]' }]);
+      setOutputLines((prev) => [...prev, { type: 'info', text: t("[Execution cancelled by user]") }]);
     }
   };
 
@@ -95,8 +97,8 @@ export const ExecRunnerView: React.FC<ExecRunnerViewProps> = ({ machineId, profi
             type="text"
             value={cmd}
             onChange={(e) => setCmd(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleRun()}
-            placeholder="ENTER COMMAND (e.g., git status, docker ps)..."
+            onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && !e.shiftKey && handleRun()}
+            placeholder={t("ENTER COMMAND (e.g., git status, docker ps)...")}
             disabled={isRunning}
             className="flex-1 min-w-0 bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500 disabled:opacity-50"
           />
@@ -106,7 +108,7 @@ export const ExecRunnerView: React.FC<ExecRunnerViewProps> = ({ machineId, profi
               className="neo-btn bg-red-950/60 border-red-800 text-red-300 hover:bg-red-900"
             >
               <Square className="w-3.5 h-3.5 mr-1 fill-current" />
-              STOP
+              {t("STOP")}
             </button>
           ) : (
             <button
@@ -114,12 +116,12 @@ export const ExecRunnerView: React.FC<ExecRunnerViewProps> = ({ machineId, profi
               className="neo-btn-primary"
             >
               <Play className="w-3.5 h-3.5 mr-1 fill-current" />
-              RUN
+              {t("RUN")}
             </button>
           )}
           <button
             onClick={handleClear}
-            title="Clear output"
+            title={t("Clear output")}
             className="p-1.5 neo-btn text-zinc-400 hover:text-white"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -128,7 +130,7 @@ export const ExecRunnerView: React.FC<ExecRunnerViewProps> = ({ machineId, profi
 
         <div className="flex items-center justify-between text-[11px] text-zinc-500">
           <div className="flex items-center space-x-1">
-            <span>CWD:</span>
+            <span>{t("CWD:")}</span>
             <input
               type="text"
               value={cwd}
@@ -141,18 +143,18 @@ export const ExecRunnerView: React.FC<ExecRunnerViewProps> = ({ machineId, profi
               {lastResult.exitCode === 0 ? (
                 <span className="flex items-center text-emerald-400">
                   <CheckCircle2 className="w-3 h-3 mr-1" />
-                  EXIT: 0
+                  {t("EXIT: 0")}
                 </span>
               ) : (
                 <span className="flex items-center text-red-400">
                   <AlertCircle className="w-3 h-3 mr-1" />
-                  EXIT: {lastResult.exitCode}
+                  {t("EXIT:")} {lastResult.exitCode}
                 </span>
               )}
             </div>
           )}
         </div>
-        <p className="text-[10px] text-zinc-500">Switching tabs stops this stream and clears its local output.</p>
+        <p className="text-[10px] text-zinc-500">{t("Switching tabs stops this stream and clears its local output.")}</p>
       </div>
 
       {/* 출력 콘솔 영역 */}
@@ -162,7 +164,7 @@ export const ExecRunnerView: React.FC<ExecRunnerViewProps> = ({ machineId, profi
       >
         {outputLines.length === 0 ? (
           <div className="text-zinc-600 py-8 text-center">
-            Ready to execute. SSE event stream will render output in real-time.
+            {t("Ready to execute. SSE event stream will render output in real-time.")}
           </div>
         ) : (
           outputLines.map((line, idx) => (

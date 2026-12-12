@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { cryptoVault } from '../src/services/cryptoVault';
 import { instaboxClient } from '../src/services/instaboxClient';
 import { useAppStore } from '../src/store/useAppStore';
@@ -19,7 +19,7 @@ describe('Create VM target selection', () => {
     cryptoVault.resetVault();
     await cryptoVault.initializeVault('test-password-long');
     const id = await cryptoVault.addProfile('Production', 'ibk_test');
-    useAppStore.getState().openCreateVmModal();
+    act(() => useAppStore.getState().openCreateVmModal());
     render(React.createElement(CreateVmModal));
     const select = screen.getByLabelText('TARGET WORKSPACE:') as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe(id));
@@ -31,7 +31,7 @@ describe('Create VM target selection', () => {
     vi.spyOn(instaboxClient, 'createMachine').mockResolvedValue({ machineId: 'm_new', operationId: 'op_1' });
     vi.spyOn(useAppStore.getState(), 'refreshMachines').mockResolvedValue(undefined);
 
-    useAppStore.getState().openCreateVmModal();
+    act(() => useAppStore.getState().openCreateVmModal());
     const view = render(React.createElement(CreateVmModal));
 
     const nameInput = screen.getByPlaceholderText('e.g. box-agent-eval-01 (1-63 chars)') as HTMLInputElement;
@@ -41,7 +41,7 @@ describe('Create VM target selection', () => {
     fireEvent.click(screen.getByRole('button', { name: /CREATE INSTANCE/i }));
     await waitFor(() => expect(useAppStore.getState().isCreateVmModalOpen).toBe(false));
 
-    useAppStore.getState().openCreateVmModal();
+    act(() => useAppStore.getState().openCreateVmModal());
     view.rerender(React.createElement(CreateVmModal));
     const reopenedInput = screen.getByPlaceholderText('e.g. box-agent-eval-01 (1-63 chars)') as HTMLInputElement;
     expect(reopenedInput.value).toBe('');

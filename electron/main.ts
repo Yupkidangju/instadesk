@@ -37,8 +37,8 @@ function createWindow(): void {
     height: 900,
     minWidth: 390,
     minHeight: 600,
-    backgroundColor: '#09090b',
-    title: 'InstaBox Deck',
+    backgroundColor: '#101318',
+    title: 'InstaDesk',
     webPreferences: {
       preload: path.join(app.getAppPath(), 'dist-electron', 'preload.cjs'),
       contextIsolation: true,
@@ -129,7 +129,7 @@ function createWindow(): void {
   void loading.then(async () => {
     for (let attempt = 0; attempt < 50; attempt++) {
       const rendered = await window.webContents.executeJavaScript(
-        "document.querySelector('#root')?.textContent?.includes('INSTABOX') === true",
+        "Boolean(document.querySelector('#root header [data-settings]') && document.querySelector('#root #node-inventory'))",
       );
       if (rendered) {
         clearTimeout(watchdog);

@@ -1,6 +1,7 @@
+import { terminalRegistry } from '../src/components/terminal/terminalRegistry';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { cryptoVault } from '../src/services/cryptoVault';
 import { instaboxClient } from '../src/services/instaboxClient';
 import { TerminalView } from '../src/components/terminal/TerminalView';
@@ -32,7 +33,7 @@ afterEach(() => {
 });
 
 describe('PTY retry', () => {
-  it('opens a new desktop PTY when retry is clicked with the same session name', async () => {
+  it('opens a new desktop PTY when retry is requested with the same session name', async () => {
     await cryptoVault.initializeVault('test-password-long');
     const profileId = await cryptoVault.addProfile('Test', 'ibk_test');
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -51,7 +52,7 @@ describe('PTY retry', () => {
       tileId: 'tile-retry', machineId: 'm_1', profileId, sessionName: 'main', onSessionChange: vi.fn(),
     }));
     await waitFor(() => expect(openTerminal).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByTitle('Reconnect Terminal Session'));
+    act(() => terminalRegistry.reconnectTile('tile-retry'));
     await waitFor(() => expect(openTerminal).toHaveBeenCalledTimes(2));
     expect(closeTerminal).toHaveBeenCalledWith('tile-retry');
   });
@@ -103,7 +104,8 @@ describe('PTY retry', () => {
       sessionName: 'main', onSessionChange: vi.fn() }));
     await waitFor(() => expect(openTerminal).toHaveBeenCalledTimes(1));
     act(() => onEvent({ id: 'retry-429', type: 'open' }));
-    expect(screen.queryByText('PTY LIVE')).toBeNull();
+    expect(screen.getByText('Connecting…')).toBeDefined();
+    expect(useAppStore.getState().sessionStates['retry-429']?.status).toBe('connecting');
     vi.useFakeTimers();
     act(() => onEvent({ id: 'retry-429', type: 'error', category: 'rate_limit', httpStatus: 429, retryAfterMs: 2000 }));
     expect(screen.getByText(/HTTP 429/)).toBeDefined();
@@ -113,7 +115,8 @@ describe('PTY retry', () => {
     expect(openTerminal).toHaveBeenCalledTimes(2);
     expect(ticket).toHaveBeenCalledTimes(2);
     act(() => onEvent({ id: 'retry-429', type: 'ready' }));
-    expect(screen.getByText('PTY LIVE')).toBeDefined();
+    expect(useAppStore.getState().sessionStates['retry-429']?.status).toBe('connected');
+    expect(screen.queryByText('Connecting…')).toBeNull();
   });
 
   it('cancels a scheduled transient retry when the vault locks', async () => {
@@ -168,12 +171,14 @@ describe('PTY retry', () => {
       emit({ id: 'five-3', type: 'error', category: 'unavailable', httpStatus: 503 });
       emit({ id: 'five-4', type: 'error', category: 'network', closeCode: 1006 });
     });
-    expect(screen.getAllByText('PTY LIVE')).toHaveLength(2);
+    const connectedIds = () => Object.entries(useAppStore.getState().sessionStates)
+      .filter(([id, session]) => id.startsWith('five-') && session.status === 'connected').map(([id]) => id).sort();
+    expect(connectedIds()).toEqual(['five-0', 'five-1']);
     await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
     expect(openTerminal).toHaveBeenCalledTimes(8);
     expect(ticket).toHaveBeenCalledTimes(8);
     act(() => { for (let index = 2; index < 5; index++) emit({ id: `five-${index}`, type: 'ready' }); });
-    expect(screen.getAllByText('PTY LIVE')).toHaveLength(5);
+    expect(connectedIds()).toEqual(['five-0', 'five-1', 'five-2', 'five-3', 'five-4']);
   });
 
   it('cancels pending retries after tile close and profile deletion', async () => {

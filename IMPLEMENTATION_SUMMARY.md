@@ -1,6 +1,20 @@
-# InstaDesk 2.2.1 구현 요약
+# InstaDesk 2.3.0 구현 요약
 
-2026-11-25 · Windows x64·Linux x64·Linux arm64 Electron 포터블 앱. 기존 웹 구현 요약은 [보존본](docs/legacy/IMPLEMENTATION_SUMMARY.web-2026-11-01.md)에 있다.
+2026-12-12 · Windows x64·Linux x64·Linux arm64 Electron 포터블 앱. 기존 웹 구현 요약은 [보존본](docs/legacy/IMPLEMENTATION_SUMMARY.web-2026-11-01.md)에 있다.
+
+## 2.3.0 작업 공간 변경 · 2026-12-12
+
+[설계와 검증](docs/design/workspace.md) 및 spec §4.1·§5.5가 아래 버전 기록의 UI 설명보다 우선한다.
+
+- `src/i18n.ts`와 `src/korean.ts`는 영어 키와 한국어 번역, 허용된 언어 코드와 저장 실패 대체 동작을 관리한다. `HeaderBar`에서 설정·배치·입력 요청·다중 제어, `SidebarVmList`에서 탐색·서버 관리·키 보관함, `VmTilePane`에서 세션과 보기를 다룬다. `Panel`과 `DialogLayer`는 키보드 복귀와 네이티브 뷰 가림을 관리한다.
+- `useMachineMetrics`는 프로필·머신별 단일 요청과 가시성, 30초 갱신 및 구독 해제를 담당한다. `ResourceBar`와 `MetricsLogsView`가 표본을 공유하며 로그는 별도로 조회한다. 로그 탭을 열지 않아도 현재 부하를 확인할 수 있다.
+- `SessionCommandBar`는 명시한 타일 집합에만 전송한다. 세션이 닫히거나 교체되면 선택을 무효화한다. `BroadcastExecModal`도 빈 선택으로 시작한다. `test/workspaceSettings.test.tsx`와 기존 통합 테스트로 검증한다.
+
+## 2.3.0 작업 공간의 감사 10 후속 변경
+
+입력 요청 필터의 대상이 달라지면 `useAppStore`에서 선택과 미러링을 해제한다. `SessionCommandBar`가 전송 직전 민감 여부와 요청 집합을 확인하고 `terminalRegistry`를 거쳐 각 `TerminalView`의 IPC 수락 결과를 집계한다. 대기 중 편집과 잠금·닫기를 구분한다. 저장소 읽기 실패 시 `App`은 복구 화면만 표시하며 성공하면 보관함과 프리셋을 다시 읽는다. 서랍은 배경을 inert 처리하고 `useMachineMetrics`는 요청 중에도 표본 나이를 갱신한다. [수정 및 검증 기록](docs/audit/audit_report_10_remediation.md)
+
+직접 키 입력은 원본 수락 시 그룹을 재확인하고 활동 갱신 전에 같은 입력을 전달한다. [감사 11 검증 기록](docs/audit/audit_report_11_remediation.md)에서 필터·전체·빠른 응답 대조와 전송 중 변경 검사를 확인할 수 있다.
 
 ## 구조
 

@@ -9,199 +9,76 @@ import { SplitWorkspaceView } from './SplitWorkspaceView';
 import { MetricsLogsView } from './telemetry/MetricsLogsView';
 import { ProcessListView } from './telemetry/ProcessListView';
 import { terminalRegistry } from './terminal/terminalRegistry';
-import { Terminal, Monitor, Columns2, Play, FileText, Cpu, X, Link2, Plus } from 'lucide-react';
+import { Ellipsis, Maximize2, Minimize2 } from 'lucide-react';
+import { useText, stateLabels } from '../i18n';
+import { Panel } from './Panel';
+import { ResourceBar } from './telemetry/ResourceBar';
+import { activityLabels } from './SessionCommandBar';
+import { jumpToTile } from './HeaderBar';
 
-interface VmTilePaneProps {
-  tile: WorkspaceTile;
-  index: number;
-}
+const views = {
+  terminal: 'Terminal', desktop: 'Desktop', split: 'Split', exec: 'Exec', logs: 'Logs', processes: 'Processes',
+} as const;
 
-export const VmTilePane: React.FC<VmTilePaneProps> = ({ tile, index }) => {
-  const {
-    machines,
-    isVaultUnlocked,
-    setTileTab,
-    setTileSessionName,
-    setTileDesktopViewOnly,
-    removeTile,
-    sessionActivities,
-    syncedTileIds,
-    toggleTileSync,
-    addNextSessionTile,
-    focusedTileId,
-    setFocusedTileId,
-  } = useAppStore();
+export function VmTilePane({ tile }: { tile: WorkspaceTile; index: number }) {
+  const s = useAppStore();
+  const t = useText();
+  const { isVaultUnlocked, setTileDesktopViewOnly, setTileSessionName } = s;
+  const [menu, setMenu] = React.useState(false);
+  const tileRef = React.useRef<HTMLDivElement>(null);
+  const { tileId, machineId, profileId, terminalSessionName: session, activeTab } = tile;
+  const machine = s.machines.find(m => m.id === machineId && m.profileId === profileId);
+  const sameName = s.machines.some(m => m.name === machine?.name && (m.profileId !== profileId || m.id !== machineId));
+  const title = machine ? (sameName ? machine.profileLabel + ' / ' : '') + machine.name : machineId;
+  const activity = s.sessionActivities[tileId];
+  const state = activity?.status ?? 'disconnected';
+  const shell = activeTab === 'terminal' || activeTab === 'split';
+  const zoom = s.gridMode === '1x1';
+  const mirror = s.isKeystrokeMirroring && s.syncedTileIds.includes(tileId);
+  const unlocked = isVaultUnlocked || profileId.startsWith('demo-');
+  const changeSession = (value: string) => {
+    if (value === '+') s.addNextSessionTile(machineId, profileId);
+    else setTileSessionName(tileId, value);
+    const id = useAppStore.getState().focusedTileId;
+    if (id && id !== tileId) jumpToTile(id);
+  };
 
-  const machine = machines.find((m) => m.id === tile.machineId && m.profileId === tile.profileId);
-  const title = machine ? machine.name : tile.machineId;
-  const activity = sessionActivities[tile.tileId] ?? { status: 'disconnected' as const, updatedAt: 0 };
-  const isSynced = syncedTileIds.includes(tile.tileId);
-  const isFocused = focusedTileId === tile.tileId;
-
-  const statusBorderClass =
-    activity.status === 'running'
-      ? 'border-t-2 border-t-red-500'
-      : activity.status === 'prompt'
-        ? 'border-t-2 border-t-amber-400'
-        : activity.status === 'idle'
-          ? 'border-t-2 border-t-emerald-500'
-          : 'border-t-2 border-t-zinc-700';
-
-  const statusBadge =
-    activity.status === 'running' ? (
-      <span className="neo-tag text-red-400 border-red-900/80 bg-red-950/50 animate-pulse">
-        ● RUN
-      </span>
-    ) : activity.status === 'prompt' ? (
-      <span className="neo-tag text-amber-300 border-amber-700 bg-amber-950/60 animate-pulse">
-        ▲ PROMPT
-      </span>
-    ) : activity.status === 'idle' ? (
-      <span className="neo-tag text-emerald-400 border-emerald-900/80 bg-emerald-950/40">
-        ● IDLE
-      </span>
-    ) : (
-      <span className="neo-tag text-zinc-500 border-zinc-800 bg-zinc-900">
-        ○ OFF
-      </span>
-    );
-
-  const tabs: Array<{ id: WorkspacePanelType; label: string; icon: React.ReactNode }> = [
-    { id: 'terminal', label: 'TERMINAL', icon: <Terminal className="w-3.5 h-3.5" /> },
-    { id: 'desktop', label: 'DESKTOP', icon: <Monitor className="w-3.5 h-3.5" /> },
-    { id: 'split', label: 'SPLIT', icon: <Columns2 className="w-3.5 h-3.5" /> },
-    { id: 'exec', label: 'EXEC', icon: <Play className="w-3.5 h-3.5" /> },
-    { id: 'logs', label: 'LOGS', icon: <FileText className="w-3.5 h-3.5" /> },
-    { id: 'processes', label: 'PROCS', icon: <Cpu className="w-3.5 h-3.5" /> },
-  ];
-
-  return (
-    <div
-      data-tile-id={tile.tileId}
-      onMouseDown={() => setFocusedTileId(tile.tileId)}
-      className={`flex flex-col h-full w-full bg-zinc-950 border ${
-        isFocused ? 'border-zinc-600' : 'border-zinc-800'
-      } ${statusBorderClass} overflow-hidden shadow-lg select-none`}
-    >
-      {/* 1. 타일 상단 바 (네오스위스 스타일) */}
-      <div className="min-h-10 bg-zinc-950 border-b border-zinc-800 px-2 py-1 flex flex-wrap items-center justify-between gap-1 flex-shrink-0">
-        <div className="flex items-center space-x-1.5 min-w-0 flex-1">
-          <span className="font-mono text-xs font-black text-swiss-red">
-            {String(index + 1).padStart(2, '0')}
-          </span>
-          <span className="text-zinc-600 font-mono text-xs">//</span>
-          <span className="font-mono font-bold text-xs text-zinc-100 truncate max-w-[120px] sm:max-w-[180px]">
-            {title}
-          </span>
-          <span className="neo-tag text-zinc-300 border-zinc-700">
-            {tile.terminalSessionName}
-          </span>
-          {statusBadge}
-        </div>
-
-        {/* 탭 네비게이션 */}
-        <div className="order-3 w-full lg:order-none lg:w-auto flex items-center space-x-0.5 border border-zinc-800 bg-zinc-900/60 p-0.5 overflow-x-auto">
-          {tabs.map((tab) => {
-            const isActive = tile.activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setTileTab(tile.tileId, tab.id)}
-                className={`flex flex-shrink-0 items-center space-x-1 px-2 py-1 font-mono text-[10px] font-bold tracking-wider transition-colors ${
-                  isActive
-                    ? 'bg-zinc-100 text-zinc-950 shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 동기화, 추가 세션 및 타일 닫기 */}
-        <div className="flex items-center space-x-1 ml-1">
-          <button
-            type="button"
-            onClick={() => toggleTileSync(tile.tileId)}
-            aria-pressed={isSynced}
-            title="Include this tile in synchronized live PTY control"
-            className={`px-1.5 py-0.5 font-mono text-[10px] font-bold border transition-colors flex items-center space-x-1 ${
-              isSynced
-                ? 'border-swiss-red bg-swiss-red/20 text-white'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Link2 className="w-3 h-3" />
-            <span>SYNC</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => addNextSessionTile(tile.machineId, tile.profileId, 'terminal')}
-            title="Open another session (main/agent/aux) for this VM as a new tile"
-            className="px-1.5 py-0.5 font-mono text-[10px] font-bold border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white hover:border-zinc-600 transition-colors flex items-center space-x-0.5"
-          >
-            <Plus className="w-3 h-3 text-emerald-400" />
-            <span>SESS</span>
-          </button>
-          <button
-            onClick={() => removeTile(tile.tileId)}
-            title="Close Workspace Pane"
-            className="p-1 text-zinc-500 hover:text-red-400 hover:bg-zinc-900 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  return <div className={'vm-tile ' + (s.focusedTileId === tileId ? 'focused' : '')} ref={tileRef}
+    data-tile-id={tileId} onMouseDown={() => s.setFocusedTileId(tileId)}
+    onFocusCapture={() => { if (s.focusedTileId !== tileId) s.setFocusedTileId(tileId); }}>
+    <div className="tile-head">
+      <i className={'signal ' + machine?.state} role="img" aria-label={machine ? t(stateLabels[machine.state]) : t('Server unavailable')} />
+      <div className="identity">
+        <strong className="host truncate" title={title}>{title}</strong>
+        {shell && <span className={'activity ' + state}>{t(activityLabels[state])}</span>}
+        {mirror && <span className="text-amber-300 text-xs">{t('Mirror')}</span>}
       </div>
-
-      {/* 질문/선택 대기 인라인 알림 바 */}
-      {activity.status === 'prompt' && (
-        <div
-          role="status"
-          className="bg-amber-950/60 border-b border-amber-700/80 px-2.5 py-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-amber-200 flex-shrink-0"
-        >
-          <span className="truncate flex-1 min-w-0">
-            <strong className="text-amber-400 mr-1.5">INPUT REQUIRED:</strong>
-            {activity.summary || 'Session is waiting for confirmation or selection'}
-          </span>
-          <div className="flex items-center space-x-1 flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => terminalRegistry.sendToTile(tile.tileId, 'y\r')}
-              className="px-1.5 py-0.5 border border-emerald-700 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900 text-[10px] font-bold"
-            >
-              Y
-            </button>
-            <button
-              type="button"
-              onClick={() => terminalRegistry.sendToTile(tile.tileId, 'n\r')}
-              className="px-1.5 py-0.5 border border-red-800 bg-red-950/60 text-red-300 hover:bg-red-900 text-[10px] font-bold"
-            >
-              N
-            </button>
-            <button
-              type="button"
-              onClick={() => terminalRegistry.sendToTile(tile.tileId, '1\r')}
-              className="px-1.5 py-0.5 border border-amber-700 bg-amber-950/60 text-amber-200 hover:bg-amber-900 text-[10px] font-bold"
-            >
-              1
-            </button>
-            <button
-              type="button"
-              onClick={() => terminalRegistry.sendToTile(tile.tileId, '\r')}
-              className="px-1.5 py-0.5 border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 text-[10px] font-bold"
-            >
-              ENTER
-            </button>
-          </div>
-        </div>
-      )}
-
+      <select className="session" aria-label={t('Session')} value={session} onChange={e => changeSession(e.target.value)}>
+        {['main', 'agent', 'aux'].map(name => <option key={name}>{name}</option>)}
+        <option value="+" disabled={s.tiles.filter(v => v.profileId === profileId && v.machineId === machineId).length >= 3}>+ {t('New session')}</option>
+      </select>
+      <div className="flex-1" />
+      <select aria-label={t('View')} className="view" value={activeTab} onChange={e => s.setTileTab(tileId, e.target.value as WorkspacePanelType)}>
+        {Object.entries(views).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
+      </select>
+      <button className="ic" title={zoom ? t('Restore layout') : t('Focus')} onClick={() => {
+        s.setFocusedTileId(tileId);
+        s.setGridMode(zoom ? s.previousGridMode : '1x1');
+      }}>{zoom ? <Minimize2 /> : <Maximize2 />}</button>
+      <button className="ic" title={t('Tile menu')} onClick={() => setMenu(true)}><Ellipsis /></button>
+    </div>
+    {menu && <Panel title={title + ' · ' + session} close={() => setMenu(false)}>
+      <p className="break-words text-slate-300">{machine?.profileLabel} · {machineId}</p>
+      {shell && <>
+        <button className="ctl w-full" onClick={() => { terminalRegistry.reconnectTile(tileId); setMenu(false); }}>{t('Reconnect')}</button>
+        <button className="ctl w-full" onClick={() => { terminalRegistry.clearTile(tileId); setMenu(false); }}>{t('Clear screen')}</button>
+      </>}
+      <button className="ctl w-full" onClick={() => s.removeTile(tileId)}>{t('Close tile')}</button>
+    </Panel>}
       {/* 2. 타일 뷰포트 영역 */}
       <div className="flex-1 min-h-0 min-w-0 w-full overflow-hidden relative">
         {!isVaultUnlocked && !tile.profileId.startsWith('demo-') ? (
-          <div className="p-4 text-zinc-400">Vault locked. Unlock to open this workspace.</div>
+          <div className="p-4 text-zinc-400">{t('Unlock the vault to access this session.')}</div>
         ) : <>
         {tile.activeTab === 'terminal' && (
           <TerminalView
@@ -238,7 +115,7 @@ export const VmTilePane: React.FC<VmTilePaneProps> = ({ tile, index }) => {
         )}
 
         {tile.activeTab === 'logs' && (
-          <MetricsLogsView
+          <MetricsLogsView tile={tileRef} enabled={machine?.state === 'running'}
             machineId={tile.machineId}
             profileId={tile.profileId}
           />
@@ -252,6 +129,11 @@ export const VmTilePane: React.FC<VmTilePaneProps> = ({ tile, index }) => {
         )}
         </>}
       </div>
-    </div>
-  );
-};
+    {shell && activity?.status === 'prompt' && <div role="status" className="reply">
+      <span className="truncate flex-1">{activity.isSensitive ? t('Sensitive input') : activity.summary || t('Input required')}</span>
+      {!activity.isSensitive && [['Y', 'y\r'], ['N', 'n\r'], ['1', '1\r'], ['Enter', '\r']].map(([label, payload]) =>
+        <button key={label} className="ctl" onClick={() => terminalRegistry.sendToTile(tileId, payload)}>{label}</button>)}
+    </div>}
+    {unlocked && <ResourceBar machine={machine} tile={tileRef} />}
+  </div>;
+}

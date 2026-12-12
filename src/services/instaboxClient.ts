@@ -590,11 +590,12 @@ class InstaboxClientService {
   public async getMetrics(profileId: string, machineId: string): Promise<MachineMetricsResponse> {
     if (profileId.startsWith('demo-')) {
       const now = Date.now();
+      const total = (demoMachines.find(m => m.id === machineId)?.spec.memMiB ?? 8192) * 1024 ** 2;
       const samples = Array.from({ length: 10 }, (_, i) => ({
         timestamp: new Date(now - (9 - i) * 30000).toISOString(),
         cpuUsedPct: Math.floor(10 + Math.sin(i) * 8 + Math.random() * 5),
-        memUsedBytes: (3.2 + Math.random() * 0.4) * 1024 * 1024 * 1024,
-        memTotalBytes: 8 * 1024 * 1024 * 1024,
+        memUsedBytes: Math.round((0.4 + Math.random() * 0.05) * total),
+        memTotalBytes: total,
         netRxBytesSec: 12000 + Math.random() * 5000,
         netTxBytesSec: 8000 + Math.random() * 4000,
       }));

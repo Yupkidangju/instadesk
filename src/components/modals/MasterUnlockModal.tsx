@@ -1,3 +1,5 @@
+import { DialogLayer } from '../Panel';
+import { useText, vaultMessage } from '../../i18n';
 // src/components/modals/MasterUnlockModal.tsx
 import React, { useEffect, useState } from 'react';
 import { useAppStore } from '../../store/useAppStore';
@@ -5,6 +7,7 @@ import { cryptoVault, MAX_FAILED_UNLOCK_ATTEMPTS } from '../../services/cryptoVa
 import { Lock, Shield, Unlock, X } from 'lucide-react';
 
 export const MasterUnlockModal: React.FC = () => {
+  const t = useText();
   const {
     isUnlockModalOpen,
     closeUnlockModal,
@@ -43,13 +46,13 @@ export const MasterUnlockModal: React.FC = () => {
     if (password.length < 15) {
       setPassword('');
       setConfirmPassword('');
-      setErrorMsg('Master passphrase must be at least 15 characters.');
+      setErrorMsg(t("Master passphrase must be at least 15 characters."));
       return;
     }
     if (password !== confirmPassword) {
       setPassword('');
       setConfirmPassword('');
-      setErrorMsg('Passwords do not match.');
+      setErrorMsg(t("Passwords do not match."));
       return;
     }
 
@@ -60,7 +63,7 @@ export const MasterUnlockModal: React.FC = () => {
       setConfirmPassword('');
       closeUnlockModal();
     } catch (err: unknown) {
-      setErrorMsg((err as Error).message || 'Failed to initialize vault');
+      setErrorMsg((err as Error).message || t("Failed to initialize vault"));
       setPassword('');
       setConfirmPassword('');
     } finally {
@@ -79,7 +82,7 @@ export const MasterUnlockModal: React.FC = () => {
         closeUnlockModal();
       }
     } catch (err: unknown) {
-      setErrorMsg((err as Error).message || 'Invalid master password');
+      setErrorMsg((err as Error).message || t("Invalid master password"));
       setPassword('');
       setConfirmPassword('');
     } finally {
@@ -88,22 +91,23 @@ export const MasterUnlockModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 select-none font-mono text-xs">
+    <DialogLayer form title={t('Key vault')} close={handleClose}>
       <div className="max-w-md w-full bg-zinc-950 border border-zinc-700 shadow-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           {isVaultInitialized ? (
             <div className="flex items-center space-x-2 text-amber-400 font-bold">
               <Lock className="w-4 h-4" />
-              <span className="text-sm">VAULT LOCKED // AUTH REQUIRED</span>
+              <span className="text-sm">{t("Unlock your vault")}</span>
             </div>
           ) : (
             <div className="flex items-center space-x-2 text-emerald-400 font-bold">
               <Shield className="w-4 h-4" />
-              <span className="text-sm">VAULT INITIALIZATION // CREATE MASTER KEY</span>
+              <span className="text-sm">{t("Create a master password")}</span>
             </div>
           )}
           <button
             type="button"
+            aria-label={t('Close')}
             onClick={handleClose}
             className="p-1 text-zinc-500 hover:text-white transition-colors"
           >
@@ -113,20 +117,20 @@ export const MasterUnlockModal: React.FC = () => {
 
         <p className="text-zinc-400 text-xs leading-relaxed">
           {isVaultInitialized
-            ? `The requested operation requires decrypting an API key. Enter your master password to unlock the local vault. Stored vault data is automatically erased after ${MAX_FAILED_UNLOCK_ATTEMPTS} failed attempts.`
-            : 'No master key is configured yet. Create a master passphrase of at least 15 characters to encrypt and protect your local API keys.'}
+            ? t('Enter your master password. After {n} failed attempts all stored vault data is erased.').replace('{n}', String(MAX_FAILED_UNLOCK_ATTEMPTS))
+            : t("No master key is configured yet. Create a master passphrase of at least 15 characters to encrypt and protect your local API keys.")}
         </p>
 
         {isVaultInitialized && failedAttempts > 0 && (
           <div className="p-2 bg-amber-950/60 border border-amber-800 text-amber-300 font-bold">
-            Failed unlock attempts: {failedAttempts} / {MAX_FAILED_UNLOCK_ATTEMPTS} (
-            {MAX_FAILED_UNLOCK_ATTEMPTS - failedAttempts} remaining before stored data is erased)
+            {t("Failed unlock attempts:")} {failedAttempts} / {MAX_FAILED_UNLOCK_ATTEMPTS} (
+            {MAX_FAILED_UNLOCK_ATTEMPTS - failedAttempts} {t("remaining before stored data is erased)")}
           </div>
         )}
 
         {errorMsg && (
           <div className="p-2 bg-red-950 border border-red-800 text-red-300 font-bold">
-            [ERROR] {errorMsg}
+            {t("[ERROR]")} {vaultMessage(errorMsg)}
           </div>
         )}
 
@@ -135,7 +139,7 @@ export const MasterUnlockModal: React.FC = () => {
             <input
               type="password"
               autoFocus
-              placeholder="ENTER MASTER PASSWORD..."
+              placeholder={t("ENTER MASTER PASSWORD...")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500"
@@ -148,7 +152,7 @@ export const MasterUnlockModal: React.FC = () => {
                 onClick={handleClose}
                 className="neo-btn flex-1 py-2 text-zinc-400 hover:text-white"
               >
-                CANCEL
+                {t("CANCEL")}
               </button>
               <button
                 type="submit"
@@ -156,7 +160,7 @@ export const MasterUnlockModal: React.FC = () => {
                 className="neo-btn-primary flex-1 py-2 flex items-center justify-center space-x-1"
               >
                 <Unlock className="w-3.5 h-3.5 mr-1" />
-                <span>{isSubmitting ? 'VERIFYING...' : 'UNLOCK VAULT'}</span>
+                <span>{isSubmitting ? t("VERIFYING...") : t("UNLOCK VAULT")}</span>
               </button>
             </div>
           </form>
@@ -165,15 +169,15 @@ export const MasterUnlockModal: React.FC = () => {
             <input
               type="password"
               autoFocus
-              placeholder="CREATE MASTER PASSPHRASE (MIN 15 CHARS)"
+              placeholder={t("CREATE MASTER PASSPHRASE (MIN 15 CHARS)")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500"
               required
             />
             <input
-              type="password"
-              placeholder="CONFIRM MASTER PASSPHRASE"
+              type="password" autoComplete="new-password"
+              placeholder={t("CONFIRM MASTER PASSPHRASE")}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500"
@@ -186,7 +190,7 @@ export const MasterUnlockModal: React.FC = () => {
                 onClick={handleClose}
                 className="neo-btn flex-1 py-2 text-zinc-400 hover:text-white"
               >
-                CANCEL
+                {t("CANCEL")}
               </button>
               <button
                 type="submit"
@@ -194,12 +198,12 @@ export const MasterUnlockModal: React.FC = () => {
                 className="neo-btn-primary flex-1 py-2 flex items-center justify-center space-x-1"
               >
                 <Shield className="w-3.5 h-3.5 mr-1" />
-                <span>{isSubmitting ? 'CREATING...' : 'CREATE VAULT'}</span>
+                <span>{isSubmitting ? t("CREATING...") : t("CREATE VAULT")}</span>
               </button>
             </div>
           </form>
         )}
       </div>
-    </div>
+    </DialogLayer>
   );
 };

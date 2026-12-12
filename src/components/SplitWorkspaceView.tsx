@@ -1,3 +1,4 @@
+import { useText } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { TerminalView } from './terminal/TerminalView';
 import { DesktopScreenView } from './desktop/DesktopScreenView';
@@ -15,6 +16,7 @@ interface SplitWorkspaceViewProps {
 const clamp = (value: number) => Math.max(25, Math.min(75, value));
 
 export const SplitWorkspaceView: React.FC<SplitWorkspaceViewProps> = (props) => {
+  const t = useText();
   const containerRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const [ratio, setRatio] = useState(50);
@@ -43,7 +45,7 @@ export const SplitWorkspaceView: React.FC<SplitWorkspaceViewProps> = (props) => 
         <TerminalView tileId={props.tileId} machineId={props.machineId} profileId={props.profileId}
           sessionName={props.sessionName} onSessionChange={props.onSessionChange} />
       </div>
-      <div role="separator" tabIndex={0} aria-label="Resize terminal and desktop"
+      <div role="separator" tabIndex={0} aria-label={t("Resize terminal and desktop")}
         aria-orientation={horizontal ? 'vertical' : 'horizontal'} aria-valuemin={25} aria-valuemax={75} aria-valuenow={Math.round(ratio)}
         onPointerDown={(event) => {
           draggingRef.current = true;

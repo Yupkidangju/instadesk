@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import type WebSocket from 'ws';
 import { TerminalGateway } from '../electron/terminalGateway';
@@ -32,6 +33,14 @@ function setup() {
 
 describe('Electron terminal gateway', () => {
   afterEach(() => vi.useRealTimers());
+  it('uses the locked ws runtime with the GHSA-37g9-w4hg-h9qr fix (SEC-F014)', () => {
+    const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+    const runtime = JSON.parse(readFileSync('node_modules/ws/package.json', 'utf8'));
+    expect(runtime.version).toBe(lock.packages['node_modules/ws'].version);
+    const [major, minor] = runtime.version.split('.').map(Number);
+    expect(major > 8 || (major === 8 && minor >= 23)).toBe(true);
+  });
+
   it('restricts ticket destination and protocols before constructing a socket', () => {
     const { gateway } = setup();
     for (const url of [

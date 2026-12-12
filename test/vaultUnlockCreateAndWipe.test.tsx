@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MasterUnlockModal } from '../src/components/modals/MasterUnlockModal';
-import { HeaderBar } from '../src/components/HeaderBar';
+import { SidebarVmList } from '../src/components/SidebarVmList';
 import { cryptoVault } from '../src/services/cryptoVault';
 import { useAppStore } from '../src/store/useAppStore';
 
@@ -26,13 +26,13 @@ describe('MasterUnlockModal create vs unlock and 10-attempt wipe', () => {
 
     render(
       <>
-        <HeaderBar sidebarOpen={false} onToggleSidebar={vi.fn()} />
+        <SidebarVmList isOpen={true} onClose={vi.fn()} />
         <MasterUnlockModal />
       </>
     );
 
-    fireEvent.click(screen.getByText('SET MASTER KEY'));
-    expect(screen.getByText(/VAULT INITIALIZATION \/\/ CREATE MASTER KEY/i)).toBeDefined();
+    fireEvent.click(screen.getByTitle('SET MASTER KEY'));
+    expect(screen.getByText(/Create a master password/i)).toBeDefined();
 
     fireEvent.change(screen.getByPlaceholderText('CREATE MASTER PASSPHRASE (MIN 15 CHARS)'), {
       target: { value: 'brand-new-master-passphrase-2026' },
@@ -56,7 +56,7 @@ describe('MasterUnlockModal create vs unlock and 10-attempt wipe', () => {
     act(() => useAppStore.getState().openUnlockModal());
     render(<MasterUnlockModal />);
 
-    expect(screen.getByText(/VAULT LOCKED \/\/ AUTH REQUIRED/i)).toBeDefined();
+    expect(screen.getByText(/Unlock your vault/i)).toBeDefined();
 
     for (let i = 1; i <= 9; i += 1) {
       fireEvent.change(screen.getByPlaceholderText('ENTER MASTER PASSWORD...'), {
@@ -82,7 +82,7 @@ describe('MasterUnlockModal create vs unlock and 10-attempt wipe', () => {
     expect(useAppStore.getState().profiles).toEqual([]);
     expect(useAppStore.getState().tiles).toEqual([]);
     // 볼트 초기화 상태로 전환되어 CREATE 화면이 표시되어야 함
-    expect(screen.getByText(/VAULT INITIALIZATION \/\/ CREATE MASTER KEY/i)).toBeDefined();
+    expect(screen.getByText(/Create a master password/i)).toBeDefined();
     expect(screen.getByRole('button', { name: /CREATE VAULT/i })).toBeDefined();
   });
 });

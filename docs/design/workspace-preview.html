@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InstaDesk · 작업 공간 시안</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#2a303a;--muted:#a5afbe;--mint:#67daca;--amber:#ffd182;--blue:#90bcff;--panel:#171b22;--mono:Consolas,"Liberation Mono",monospace}
+body{margin:0;background:#101318;color:#f1f5f9;font:14px/1.5 "Segoe UI","Malgun Gothic",sans-serif;display:grid;grid-template-columns:248px minmax(0,1fr);height:100dvh;overflow:hidden}
+button,input,select{font:inherit;color:inherit;border:0;border-radius:6px;background:transparent;min-height:34px;min-width:0}
+button,select{cursor:pointer}
+button,.row,header,footer,.brand,.tool{display:flex;align-items:center;gap:8px}
+button{justify-content:center;padding:0 10px;white-space:nowrap;font-size:13px}
+button:hover,select:hover{background-color:#29323d;color:white}
+:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+button:disabled{opacity:.5;cursor:default}
+svg{width:17px;height:17px;flex:none;vertical-align:middle}
+h1,h2,h3,p{margin:0}
+h1,h2{font-size:17px;letter-spacing:-.4px}
+h3{font-size:14px}
+small,.small{font-size:12px;color:var(--muted)}
+.muted{color:var(--muted)}.mint{color:var(--mint)}.warn{color:var(--amber)}.blue{color:var(--blue)}
+.grow{flex:1;min-width:0}
+.icon{width:34px;padding:0;flex:none;color:var(--muted)}
+.box{border:1px solid #343c47;background:#1d232c}
+.primary,.primary:hover{background:var(--mint);color:#092e29;font-weight:700}
+.primary:hover{background:#8de7db}
+.divider{height:20px;width:1px;background:var(--line);margin:0 6px}
+aside{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+.brand,header{height:62px;flex:none;border-bottom:1px solid var(--line);padding:0 18px}
+.brand{font:bold 20px "Segoe UI",sans-serif;letter-spacing:-.7px;gap:10px}
+.brand b{background:#e53935;width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:white}
+.brand span{font:600 11px "Segoe UI",sans-serif;color:#bdc8d9;border:1px solid #3a4351;border-radius:4px;padding:2px 6px;letter-spacing:1px}
+.sideTitle{padding:16px 14px 10px 18px;gap:4px}
+.sideTitle h2{font-size:15px}
+.search{margin:0 14px 20px;gap:6px}
+.search label{padding:0 8px;background:#101419;border:1px solid #303743;border-radius:6px}
+.search input{width:100%;font-size:13px}
+input::placeholder{color:#99a5b6}
+nav{overflow:auto;flex:1;min-height:0;padding:0 10px}
+.group{color:#acb8c9;font-size:12px;font-weight:600;letter-spacing:.5px;margin:0 8px 8px}
+.group:not(:first-child){margin-top:24px}
+.server{border-radius:7px;padding:0 4px;gap:0;margin-bottom:3px}
+.server:hover{background:#1e252e}
+.server.selected{background:#203937}
+.server .grow{justify-content:flex-start;text-align:left;gap:12px;padding:9px 6px;font-size:14px}
+.server .grow>svg{color:#94a2b6;width:18px;height:18px}
+.server.selected .grow>svg,.server.selected b{color:var(--mint)}
+.server .grow>span{min-width:0}
+.server b{display:block;font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.server small{display:flex;align-items:center;gap:6px;margin-top:2px}
+.dot{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:#56d4ad}
+.dot.off{background:#9da7b6;border-radius:1px}.dot.paused{background:var(--amber)}
+.foot{padding:12px;border-top:1px solid var(--line)}
+.foot button.grow{justify-content:flex-start}
+main{display:flex;flex-direction:column;min-height:0;min-width:0}
+header{background:#15191f;padding:0 16px}
+header .warn{background:#352e20;border:1px solid #52452d}
+header .warn:hover{background:#514328}
+.grid{flex:1;min-height:0;display:grid;gap:12px;padding:14px;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(308px,1fr);overflow:auto;align-content:stretch}
+.grid.single{grid-template-columns:minmax(0,1fr)}
+article{container-type:inline-size;min-width:0;min-height:0;display:flex;flex-direction:column;background:#0c1015;border:1px solid #343c48;border-radius:8px;overflow:hidden}
+article.active{border-color:#58bcaf;box-shadow:0 0 0 1px #58bcaf28}
+.tool{background:#191e26;min-height:49px;flex:none;border-bottom:1px solid var(--line);padding:0 9px 0 14px;gap:4px}
+.tool .host{font-weight:650;font-size:14px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:0 2px 0 5px}
+.tool button{color:#c0cbda;gap:4px;padding:0 6px}
+.tool button:hover{color:white}
+.tool .session{font:13px var(--mono);color:#aab8ca}
+.tool .state{margin-left:5px;font-size:12px;white-space:nowrap}
+.shell{overflow:auto;min-height:0;flex:1;font:14px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;padding:16px 18px;color:#d4dbe5;scrollbar-width:thin}
+.shell .muted{color:#96a3b5}
+.cursor{display:inline-block;height:1.15em;width:.57em;vertical-align:text-bottom;background:#83e7da}
+:not(.active)>.shell .cursor{background:none;border:1px solid #b7c2d3}
+.prompt{background:#2a241a;border-top:1px solid #493e28;padding:5px 12px;font-size:13px;color:var(--amber);flex:none}
+.prompt button{border:1px solid #685535;min-width:44px}
+footer{background:#161c23;border-top:1px solid var(--line)}
+.status{width:100%;border-radius:0;min-height:42px;padding:0 14px;font:13px var(--mono);justify-content:space-between;gap:8px;color:#dfe6ed;font-variant-numeric:tabular-nums}
+.status span{display:inline-flex;align-items:center;gap:6px}
+.status small{font:12px "Segoe UI","Malgun Gothic",sans-serif}
+.status .trend{height:22px;width:60px}
+.bar{height:5px;width:42px;background:#343e49;border-radius:1px;overflow:hidden}
+.bar i{height:100%;background:#90bcff}
+.status .net{gap:2px}
+.status .net svg{width:14px;height:14px}
+.status .age{gap:4px}
+dialog{width:min(480px,94vw);padding:22px;background:#191e26;color:inherit;border:1px solid #414b59;border-radius:12px;box-shadow:0 24px 70px #0009;max-height:90dvh;overflow:auto}
+dialog::backdrop{background:#05070bc7}
+dialog .dialogTitle{margin-bottom:16px}
+dialog h2{overflow-wrap:anywhere}
+dialog p{color:#bac4d2;font-size:13px;line-height:1.8;margin:12px 0}
+dialog button.item,dialog label.item{width:100%;justify-content:flex-start;text-align:left;min-height:44px;display:flex;align-items:center;gap:10px;padding:6px 10px}
+dialog .item[aria-pressed=true]{background:#203937;color:var(--mint)}
+dialog hr{border:0;border-top:1px solid #303844;margin:14px 0}
+dialog select{background:#272f39;padding:0 6px}
+dialog .trend{width:100%;height:92px;margin-top:12px;background:repeating-linear-gradient(#343d49 0 1px,transparent 1px 30px)}
+.chart{margin:16px 0;padding:14px;background:#101419;border-radius:6px}
+.chart b{font:600 16px var(--mono)}
+input[type=checkbox]{width:16px;accent-color:var(--mint)}
+.mobile,.mobileOnly,#shade{display:none}
+@container (max-width:555px){.status .bar{display:none}.status .trend{width:40px}.status{padding:0 10px;gap:4px}.tool .view span{display:none}}
+@container (max-width:492px){.status .net,.tool .state{display:none}.tool{gap:1px;padding:0 4px 0 10px}.tool .host{flex:1}.tool .grow{display:none}.tool button{padding:0 4px}.status .trend{width:56px}.status .bar{display:flex}}
+@container (max-width:400px){.tool .view .chev{display:none}.shell{font-size:13px;padding:12px}.tool .host{font-size:13px}.tool .session{font-size:12px}.tool .icon{width:32px}.status .trend{width:40px}.status .bar{width:30px}}
+.status.stale span,.stale .chart,.stale .mint,.stale .blue{color:var(--muted)}
+.stale .bar i{background:var(--muted)}
+.status.stale .net{display:none}
+@media(max-width:1279px){.grid{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(350px,1fr)}}
+@media(max-width:1023px){
+ body{display:block}main{height:100dvh}
+ aside{display:none;position:fixed;inset:0 auto 0 0;width:min(310px,88vw);z-index:3}
+ body.open aside,body.open #shade{display:flex}
+ #shade{position:fixed;inset:0;background:#02050ac9;z-index:2;border-radius:0;width:100%}
+ .mobile{display:flex}.brand{padding:0 12px}.brand .mobile{margin-left:auto}
+}
+@media(max-width:720px){
+ .wide,header h1,header .count,header .divider{display:none}.mobileOnly{display:inline}
+ header{height:58px;gap:5px;padding:0 8px}
+ header button{padding:0 8px;gap:4px}
+ .grid{gap:10px;padding:8px;grid-auto-rows:minmax(364px,1fr)}
+ button,.icon,.tool .icon{min-width:44px;min-height:44px}
+ .tool{min-height:52px}.tool .host{margin:0 2px}.tool .session{padding:0 2px}
+ .status{min-height:44px}.prompt{padding-block:2px}
+}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .12s}}
+</style>
+<button id="shade" aria-label="목록 닫기" tabindex="-1" onclick="drawer(false)"></button>
+<aside aria-label="서버 탐색" id="side">
+ <div class="brand"><b data-icon="terminal"></b>InstaDesk <span>DEMO</span><button class="icon mobile" data-icon="x" aria-label="닫기" onclick="drawer(false)"></button></div>
+ <div class="row sideTitle"><h2 class="grow">서버 <small id="total"></small></h2>
+ <button class="icon" data-icon="refresh" title="목록 갱신 설정" aria-label="목록 갱신 설정" onclick="note('목록 새로고침','목록 갱신 주기는 5초, 10초, 30초, 끄기 중 선택합니다. 리소스 측정은 별도로 갱신됩니다.')"></button>
+ <button class="icon box" data-icon="plus" title="새 서버" aria-label="새 서버" onclick="note('새 서버','프로필과 사양을 선택하는 서버 생성 화면으로 이동합니다.')"></button></div>
+ <div class="row search"><label class="row grow muted"><span data-icon="search"></span><input id="find" type="search" placeholder="서버 검색" aria-label="서버 검색"></label>
+ <button class="icon box" id="filters" data-icon="filter" aria-label="상태 필터" onclick="filterMenu()"></button></div>
+ <nav id="servers"></nav>
+ <div class="foot row"><button class="grow" data-icon="shield" onclick="vault()">키 보관함</button><button class="icon" data-icon="lock" aria-label="잠금" onclick="lockInfo()"></button></div>
+</aside>
+<main>
+ <header><button class="icon mobile" data-icon="menu" aria-label="서버 목록" onclick="drawer(true)"></button>
+ <h1>작업 공간</h1><span class="small count" id="count"></span><div class="grow"></div>
+ <button class="warn" id="jump" onclick="activate(2)" data-icon="alert"><span>입력 요청 1</span></button>
+ <div class="divider"></div>
+ <button class="box" onclick="layoutMenu()" data-icon="grid">배치<span data-icon="down" class="wide"></span></button>
+ <button class="primary" data-icon="layers" onclick="multi(false)">다중 제어</button>
+ <button class="icon mobile" data-icon="lock" aria-label="잠금" onclick="lockInfo()"></button>
+ </header>
+ <div class="grid" id="tiles"></div>
+</main>
+<dialog aria-labelledby="dialogTitle" id="pop"></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const paths={
+ terminal:'M5 6l6 6-6 6M13 18h6',menu:'M3 6h18M3 12h18M3 18h18',x:'M6 6l12 12M18 6L6 18',
+ plus:'M5 12h14M12 5v14',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+ down:'M6 9l6 6 6-6',more:'M5 12h.2m6.8 0h.2m6.8 0h.2',
+ refresh:'M20 11a8 8 0 1 0-2 6M20 5v6h-6',filter:'M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z',
+ server:'M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ shield:'M12 2L4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-4',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+ layers:'M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',alert:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v6m0 3v.3',
+ expand:'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',restore:'M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6',
+ rx:'M12 3v17m-6-6 6 6 6-6',tx:'M12 21V4m-6 6 6-6 6 6',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+ check:'M4 12l5 5L20 6'
+}
+function icon(key,cls=''){
+ return '<svg aria-hidden="true" class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(key==='more'?3:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
+}
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)))
+const vm=[
+ {name:'web-01',session:'main',profile:'Production',activity:'대기',cpu:[19,22,14,29,24,37,23,21,26,17,20,24],mem:38,total:8,rx:'1.2 MiB/s',tx:'328 KiB/s',age:8,
+ text:`<span class="mint">ops@web-01</span>:<span class="blue">~/app</span>$ systemctl status nginx
+<span class="mint">●</span> nginx.service - A high performance web server
+   Loaded: loaded (/lib/systemd/system/nginx.service)
+   Active: <span class="mint">active (running)</span> since 08:14:07
+ Main PID: 1204 (nginx)
+    Tasks: 5
+   Memory: 28.6M
+
+<span class="mint">ops@web-01</span>:<span class="blue">~/app</span>$ curl -s localhost/health
+{ "status": <span class="mint">"ok"</span>, "latency_ms": 12 }
+
+<span class="mint">ops@web-01</span>:<span class="blue">~/app</span>$ <i class="cursor"></i>`},
+ {name:'api-02',session:'main',profile:'Production',activity:'실행 중',cpu:[48,42,58,52,70,64,80,58,42,50,54,62],mem:54,total:16,rx:'846 KiB/s',tx:'2.4 MiB/s',age:12,
+ text:`<span class="mint">ops@api-02</span>:<span class="blue">~</span>$ tail -f /var/log/api/access.log
+
+<span class="muted">14:32:01</span>  <span class="blue">GET  </span>  /v1/projects          <span class="mint">200</span>    24ms
+<span class="muted">14:32:02</span>  <span class="blue">POST </span>  /v1/events            <span class="mint">201</span>    36ms
+<span class="muted">14:32:02</span>  <span class="blue">GET  </span>  /v1/users/me          <span class="mint">200</span>    18ms
+<span class="muted">14:32:03</span>  <span class="blue">GET  </span>  /v1/projects/42       <span class="mint">200</span>    41ms
+<span class="muted">14:32:04</span>  <span class="blue">GET  </span>  /v1/metrics           <span class="mint">200</span>    27ms
+<span class="muted">14:32:05</span>  <span class="blue">POST </span>  /v1/events            <span class="mint">201</span>    32ms
+<span class="muted">14:32:07</span>  <span class="blue">GET  </span>  /health               <span class="mint">200</span>     5ms
+<i class="cursor"></i>`},
+ {name:'build-01',session:'agent',profile:'Development',activity:'입력 요청',cpu:[85,75,82,92,80,73,32,16,21,12,10,9],mem:43,total:8,rx:'42 KiB/s',tx:'8 KiB/s',age:6,
+ text:`<span class="mint">dev@build-01</span>:<span class="blue">~/release</span>$ ./package.sh
+
+<span class="mint">✓</span> Compiled 186 modules in 4.2s
+<span class="mint">✓</span> All 48 tests passed
+<span class="mint">✓</span> Created dist/app-2.4.0.tar.gz
+
+<span class="warn">An existing archive was found.</span>
+Replace the previous local archive? [y/N] <i class="cursor"></i>`},
+ {name:'worker-03',session:'main',profile:'Development',activity:'실행 중',cpu:[58,62,78,72,81,79,70,76,85,78,83,81],mem:72,total:16,rx:'3.6 MiB/s',tx:'514 KiB/s',age:17,
+ text:`<span class="mint">dev@worker-03</span>:<span class="blue">~/jobs</span>$ python batch.py --workers 4
+
+<span class="muted">14:31:20</span>  Loading dataset · 12,800 records
+<span class="muted">14:31:22</span>  Starting 4 workers
+
+  worker-0   <span class="mint">━━━━━━━━━━━━━━━━━━</span><span class="muted">━━━━</span>   82%
+  worker-1   <span class="mint">━━━━━━━━━━━━━━━━</span><span class="muted">━━━━━━</span>   73%
+  worker-2   <span class="mint">━━━━━━━━━━━━━━━━━</span><span class="muted">━━━━━</span>   77%
+  worker-3   <span class="mint">━━━━━━━━━━━━━━</span><span class="muted">━━━━━━━━</span>   64%
+
+Processed <span class="blue">9,472</span> of 12,800 records · ETA 00:16`},
+ {name:'db-replica',profile:'Production',off:'일시 정지'},
+ {name:'sandbox-01',profile:'Development',off:'정지'}
+]
+let active=0, layout=4, previous=4, filter='전체'
+const samples=vm.slice(0,4)
+const visible=()=>layout===1?[active]:layout===2?[active<2?0:2,active<2?1:3]:[0,1,2,3]
+function drawer(open){
+ document.body.classList.toggle('open',open)
+ document.querySelector('main').inert=open
+ if(open) $('find').focus()
+ else if(matchMedia('(max-width:1023px)').matches) document.querySelector('header button').focus()
+}
+matchMedia('(max-width:1023px)').onchange=()=>drawer(false)
+document.addEventListener('keydown',e=>{
+ if($('pop').open||!document.body.classList.contains('open'))return
+ if(e.key==='Escape')drawer(false)
+ if(e.key==='Tab'){
+  const controls=Array.from($('side').querySelectorAll('input,button'))
+  if(e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus()}
+  else if(!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus()}
+ }
+})
+function list(){
+ let count=0
+ $('servers').innerHTML=['Production','Development'].map(group=>{
+  const rows=vm.map((m,i)=>{
+   const state=m.off||'가동 중'
+   if(m.profile!==group||!m.name.includes($('find').value.trim().toLowerCase())||(filter!=='전체'&&state!==filter))return ''
+   count++
+   return `<div class="row server ${i===active?'selected':''}" id="s${i}">
+    <button class="grow" onclick="activate(${i})">${icon('server')}<span><b>${m.name}</b><small><i class="dot ${!m.off?'':i===4?'paused':'off'}"></i>${state}${m.off?'':visible().includes(i)?' · '+m.session:''}</small></span></button>
+    <button class="icon" aria-label="${m.name} 서버 관리" onclick="manage(${i})">${icon('more')}</button></div>`
+  }).join('')
+  return rows?'<div class="group">'+group+'</div>'+rows:''
+ }).join('')||'<p class="small">조건에 맞는 서버가 없습니다.</p>'
+ $('total').textContent=count
+ $('filters').classList.toggle('mint',filter!=='전체')
+ $('filters').title='상태 필터 · '+filter
+}
+$('find').oninput=list
+function trend(m){
+ const points=m.cpu.map((v,j)=>(j*10)+','+(100-v)).join(' ')
+ return `<svg class="trend mint" aria-hidden="true" viewBox="0 0 110 100" preserveAspectRatio="none"><polygon points="0,100 ${points} 110,100" fill="currentColor" opacity=".09"/><polyline fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.6" points="${points}"/></svg>`
+}
+function render(){
+ list()
+ const ids=visible()
+ $('count').textContent=ids.length+'개 세션 표시'
+ $('tiles').classList.toggle('single',layout===1)
+ $('tiles').innerHTML=ids.map(i=>{
+  const m=vm[i]
+  const expand=layout===1?'배치 복원':'집중 보기'
+  return `<article id="t${i}" aria-label="${m.name} ${m.session}" class="${active===i?'active':''}" onpointerdown="highlight(${i})" onfocusin="highlight(${i})">
+  <div class="tool">
+   <i class="dot" title="서버 가동 중" role="img" aria-label="서버 가동 중"></i>
+   <span class="host" title="${m.profile} / ${m.name}">${m.name}</span>
+   <button class="session" aria-label="${m.name} 세션 선택" onclick="sessions(${i})">${m.session}${icon('down')}</button>
+   <span class="state ${i===2?'warn':i===0?'muted':'blue'}">${m.activity}</span>
+   <div class="grow"></div>
+   <button class="view" title="보기 전환" aria-label="${m.name} 보기 전환" onclick="views(${i})">${icon('terminal')}<span>터미널</span>${icon('down','chev')}</button>
+   <button class="icon" title="${expand}" aria-label="${m.name} ${expand}" onclick="zoom(${i})">${icon(layout===1?'restore':'expand')}</button>
+   <button class="icon" aria-label="${m.name} 타일 메뉴" onclick="actions(${i})">${icon('more')}</button>
+  </div>
+  <div class="shell" tabindex="0" aria-label="${m.name} 터미널 예시">${m.text}</div>
+  ${i===2?`<div class="row prompt">${icon('alert')}<b class="grow">이 세션에 응답</b><button onclick="response('Y')">Y</button><button onclick="response('N')">N</button></div>`:''}
+  <footer><button class="status" title="리소스 상세 · ${m.name}" onclick="metrics(${i})" aria-label="${m.name} 리소스 상세 CPU ${m.cpu.at(-1)}% 메모리 ${m.mem}% 수신 ${m.rx} 송신 ${m.tx} ${m.age}초 전">
+   <span><small>CPU</small>${m.cpu.at(-1)}%${trend(m)}</span>
+   <span><small>RAM</small>${m.mem}%<span class="bar"><i style="width:${m.mem}%"></i></span></span>
+   <span class="net">${icon('rx','mint')}${m.rx}</span><span class="net">${icon('tx','blue')}${m.tx}</span>
+   <small class="age">${m.age}초 전</small>
+  </button></footer></article>`
+ }).join('')
+ for(const i of ids){
+  const shell=$('t'+i).querySelector('.shell')
+  shell.scrollTop=shell.scrollHeight
+  sampleState(i,vm[i].mode||'normal')
+ }
+}
+function highlight(i){
+ if(active===i)return
+ $('t'+active)?.classList.remove('active')
+ $('s'+active)?.classList.remove('selected')
+ active=i
+ $('t'+active)?.classList.add('active')
+ $('s'+active)?.classList.add('selected')
+}
+function activate(i){
+ if(vm[i].off){manage(i);return}
+ $('pop').close()
+ if(document.body.classList.contains('open'))drawer(false)
+ if(!$('t'+i)){active=i;render()}
+ highlight(i)
+ const tile=$('t'+i)
+ tile.scrollIntoView({block:'nearest'})
+ tile.querySelector('.shell').focus({preventScroll:true})
+}
+function changeLayout(n){
+ $('pop').close()
+ if(layout!==1)previous=layout
+ layout=n
+ render()
+ activate(active)
+}
+function zoom(i){active=i;changeLayout(layout===1?previous:1)}
+function show(title,body){
+ $('pop').innerHTML='<div class="row dialogTitle"><h2 class="grow" id="dialogTitle">'+title+'</h2><button autofocus class="icon box" aria-label="닫기" onclick="$(\'pop\').close()">'+icon('x')+'</button></div>'+body
+ if(!$('pop').open)$('pop').showModal()
+ $('pop').querySelector('button').focus()
+}
+$('pop').onclick=e=>{
+ const r=$('pop').getBoundingClientRect()
+ if(e.target===$('pop')&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))$('pop').close()
+}
+const item=(title,action,current=false)=>`<button class="item" aria-pressed="${current}" onclick="${action}">${title}${current?icon('check'):''}</button>`
+function note(title,description){show(title,'<p>'+description+'</p><hr><small>설계 시안입니다. 실제 연결이나 변경은 수행하지 않습니다.</small>')}
+function response(value){note('build-01 · agent','이 타일의 셸에만 '+value+'와 Enter를 전송하는 동작입니다.')}
+function vault(){note('키 보관함','프로필별 키 등록과 연결 확인, 잠금 해제를 이곳에서 관리합니다.')}
+function lockInfo(){note('즉시 잠금','실제 앱에서 잠그면 세션을 종료하고 미러링과 측정 데이터, 입력 내용을 지웁니다.')}
+function filterMenu(){
+ show('서버 상태',['전체','가동 중','일시 정지','정지'].map(s=>item(s,"setFilter('"+s+"')",s===filter)).join(''))
+}
+function setFilter(s){filter=s;list();$('pop').close()}
+function layoutMenu(){
+ show('작업 공간 배치',[['집중 보기 · 1 × 1',1],['두 세션 비교 · 2 × 1',2],['네 세션 비교 · 2 × 2',4]].map(([name,n])=>item(name,'changeLayout('+n+')',layout===n)).join('')+
+ '<hr>'+item('프리셋 관리',"note('프리셋 관리','현재 배치 저장, 기존 배치 복원 및 삭제를 제공합니다.')")+
+ '<p>시안에서는 현재 서버가 속한 두 세션 또는 네 세션을 표시합니다. 왼쪽 목록으로 대상을 바꿀 수 있습니다.</p>')
+}
+function manage(i){
+ const m=vm[i]
+ show(m.name+' · 서버 관리','<p>'+m.profile+' · '+(m.off||'가동 중')+'</p>'+
+ (m.off?'':item('세션으로 이동','activate('+i+')')+item('리소스 상세','metrics('+i+')'))+
+ '<hr>'+item(m.off?(i===4?'재개':'시작'):'일시 정지 / 종료',"note('전원 관리','대상 서버와 실행 중인 세션을 확인한 뒤 전원 작업을 선택합니다.')")+
+ item('서버 정보 및 삭제',"note('서버 정보','서버 ID와 할당 사양을 표시합니다. 영구 삭제는 별도 확인을 거칩니다.')"))
+}
+function sessions(i){show(vm[i].name+' · 세션',['main','agent','aux'].map(s=>item(s,s===vm[i].session?"$('pop').close()":"note('세션 전환','기존 "+s+" 세션이 있으면 해당 타일로 이동합니다.')",s===vm[i].session)).join('')+
+ '<hr>'+item('새 세션 추가',"note('새 세션 추가','비어 있는 다음 세션을 새 타일로 엽니다.')"))}
+function views(i){show(vm[i].name+' · 보기',['터미널','데스크톱','분할','단일 실행','로그','프로세스'].map((v,j)=>item(v,j?"note('"+v+"','이 타일의 본문이 전환됩니다. 하단 리소스는 유지합니다.')":"$('pop').close()",!j)).join(''))}
+function actions(i){show(vm[i].name+' · 타일',['다시 연결','화면 지우기','타일 닫기'].map(v=>item(v,"note('"+v+"','이 세션에만 적용됩니다. 서버 전원은 유지됩니다.')")).join(''))}
+function sampleState(i,mode){
+ const m=vm[i],el=$('t'+i)?.querySelector('.status')
+ m.mode=mode
+ if(!el)return
+ el.dataset.original??=el.innerHTML
+ el.dataset.label??=el.getAttribute('aria-label')
+ el.innerHTML=el.dataset.original
+ el.setAttribute('aria-label',el.dataset.label)
+ el.classList.toggle('stale',mode==='late')
+ if(mode==='late'){
+  el.querySelector('.age').textContent='지연 · 2분 전'
+  el.querySelector('.age').classList.add('warn')
+  el.setAttribute('aria-label',el.dataset.label.replace(m.age+'초 전','지연 · 2분 전'))
+ }else if(mode==='error'){
+  el.innerHTML='<span class="warn">'+icon('alert')+'조회 실패</span><span>CPU —</span><span>RAM —</span><small>상세 보기</small>'
+  el.setAttribute('aria-label',m.name+' 리소스 조회 실패 · 상세 보기')
+ }
+}
+function metrics(i){
+ const m=vm[i]
+ const late=m.mode==='late',failed=m.mode==='error'
+ const content=failed?'<p class="warn">리소스 조회 실패</p><p>아직 측정값을 받지 못했습니다. 터미널은 계속 사용할 수 있습니다.</p>'+item('다시 시도 · 정상 예시로 복원','updateSample('+i+',\'normal\')'):
+ '<div class="'+(late?'stale':'')+'"><div class="row small"><i class="dot"></i>가동 중 · '+m.profile+'<span class="grow"></span>'+(late?'<span class="warn">지연 · 2분 전</span>':m.age+'초 전 측정')+'</div>'+
+ '<div class="chart"><div class="row"><h3 class="grow">CPU 사용률</h3><b class="mint">'+m.cpu.at(-1)+'%</b></div>'+trend(m)+'<div class="row small"><span class="grow">5분 30초 전</span>최근 표본</div></div>'+
+ '<div class="row"><span class="grow">메모리</span><b>'+(m.total*m.mem/100).toFixed(1)+' / '+m.total+' GiB · '+m.mem+'%</b></div><hr>'+
+ '<div class="row">'+icon('rx','mint')+'<span class="grow">수신</span>'+m.rx+'</div><br><div class="row">'+icon('tx','blue')+'<span class="grow">송신</span>'+m.tx+'</div><hr>'+
+ '<small>가상 표본 12개 · 30초 간격 · 같은 서버의 세션끼리 공유</small></div>'
+ show(m.name+' · 리소스',content+'<hr><label class="row small">시안에서 측정 상태 변경<span class="grow"></span><select id="mode" onchange="updateSample('+i+',this.value)"><option value="normal">정상</option><option value="late">지연</option><option value="error">조회 실패</option></select></label>')
+ $('mode').value=m.mode||'normal'
+}
+function updateSample(i,mode){
+ sampleState(i,mode)
+ metrics(i)
+ $('mode').focus()
+}
+function multi(batch){
+ const names=samples.map((m,i)=>({m,i})).filter(({i})=>batch||visible().includes(i))
+ show('다중 제어','<div class="row">'+item('열린 셸에 입력','multi(false)',!batch)+item('서버 일괄 실행','multi(true)',batch)+'</div>'+
+ '<p>'+(batch?'각 서버에서 한 번씩 별도 실행합니다.':'현재 보이는 터미널 세션에만 입력합니다. 미러링은 꺼져 있습니다.')+'</p>'+
+ names.map(({m,i})=>`<label class="item"><input type="checkbox" onchange="selection()">${m.name}<small>${batch?m.profile:m.session}</small><span class="grow"></span>${!batch&&i===2?'<small class="warn">입력 요청</small>':''}</label>`).join('')+
+ '<hr><div class="row"><button class="box" onclick="selectAll()">전체 선택</button><span class="grow small" id="targets" aria-live="polite">0개 선택</span><button disabled class="primary" id="next" onclick="review()">대상 확인</button></div>')
+}
+function selection(){
+ const n=$('pop').querySelectorAll(':checked').length
+ $('targets').textContent=n+'개 선택'
+ $('next').disabled=!n
+}
+function selectAll(){
+ const inputs=Array.from($('pop').querySelectorAll('input'))
+ const checked=!inputs.every(el=>el.checked)
+ inputs.forEach(el=>el.checked=checked)
+ selection()
+}
+function review(){
+ const targets=Array.from($('pop').querySelectorAll(':checked'),el=>el.parentElement.innerText.trim().replace(/\s+/g,' · '))
+ note('대상 확인 · '+targets.length+'개',targets.join('<br>')+'<br><br>실제 명령 입력과 전송은 시안에서 지원하지 않습니다.')
+}
+render()
+</script>
+</html>

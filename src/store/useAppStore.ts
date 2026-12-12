@@ -119,6 +119,7 @@ function filterRecordByTiles<T>(record: Record<string, T>, tiles: WorkspaceTile[
 
 interface AppStoreState {
   // --- 볼트 상태 ---
+  vaultReadError: boolean;
   isVaultInitialized: boolean;
   isVaultUnlocked: boolean;
   profiles: Array<{ id: string; label: string; createdAt: string; lastUsedAt: string | null }>;
@@ -136,9 +137,11 @@ interface AppStoreState {
   // --- 워크스페이스 타일 상태 ---
   tiles: WorkspaceTile[];
   gridMode: GridMode;
+  previousGridMode: GridMode;
   focusedTileId: string | null;
   sessionStates: Record<string, { profileId: string; status: 'connecting' | 'connected' }>;
   sessionActivities: Record<string, SessionActivityInfo>;
+  promptSelection: boolean;
   syncedTileIds: string[];
   isKeystrokeMirroring: boolean;
   presets: WorkspacePreset[];
@@ -185,7 +188,7 @@ interface AppStoreState {
   clearAllTiles: () => void;
 
   toggleTileSync: (tileId: string) => void;
-  setSyncedTiles: (tileIds: string[]) => void;
+  setSyncedTiles: (tileIds: string[], promptSelection?: boolean) => void;
   syncAllTiles: () => void;
   clearSyncedTiles: () => void;
   setKeystrokeMirroring: (enabled: boolean) => void;
@@ -212,16 +215,37 @@ interface AppStoreState {
   deleteMachine: (machineId: string, profileId: string, machineName: string) => Promise<void>;
 }
 
+function readVaultState() {
+  try {
+    return {
+      vaultReadError: false,
+      isVaultInitialized: cryptoVault.isInitialized(),
+      isVaultUnlocked: cryptoVault.isUnlocked(),
+      profiles: cryptoVault.listProfiles(),
+    };
+  } catch {
+    return { vaultReadError: true, isVaultInitialized: false, isVaultUnlocked: false, profiles: [] };
+  }
+}
+
+export function promptTileIds(state: AppStoreState) {
+  return state.tiles.filter(tile => (tile.activeTab === 'terminal' || tile.activeTab === 'split') &&
+    state.sessionActivities[tile.tileId]?.status === 'prompt').map(tile => tile.tileId);
+}
+
+export function promptSelectionChanged(state: AppStoreState) {
+  if (!state.promptSelection) return false;
+  const current = promptTileIds(state);
+  return current.length !== state.syncedTileIds.length || current.some(id => !state.syncedTileIds.includes(id));
+}
+
 export const useAppStore = create<AppStoreState>((set, get) => {
   let refreshGeneration = 0;
-  // 초기 볼트 상태 반영
-  const isVaultInitialized = cryptoVault.isInitialized();
-  const isVaultUnlocked = cryptoVault.isUnlocked();
-  const profiles = cryptoVault.listProfiles();
 
   // 리스너 등록
   cryptoVault.subscribe(() => {
-    const unlocked = cryptoVault.isUnlocked();
+    const vault = readVaultState();
+    const unlocked = vault.isVaultUnlocked;
     if (!unlocked) {
       terminalHistoryCache.clear();
       refreshGeneration += 1;
@@ -229,9 +253,7 @@ export const useAppStore = create<AppStoreState>((set, get) => {
       void window.instadeskDesktop?.closeAll();
     }
     set({
-      isVaultInitialized: cryptoVault.isInitialized(),
-      isVaultUnlocked: unlocked,
-      profiles: cryptoVault.listProfiles(),
+      ...vault,
       ...(!unlocked ? (() => {
         const remainingTiles = get().tiles.filter((tile) => tile.profileId.startsWith('demo-'));
         const validIds = new Set(remainingTiles.map((tile) => tile.tileId));
@@ -252,9 +274,8 @@ export const useAppStore = create<AppStoreState>((set, get) => {
   });
 
   return {
-    isVaultInitialized,
-    isVaultUnlocked,
-    profiles,
+    ...readVaultState(),
+    promptSelection: false,
 
     machines: [],
     isLoadingMachines: false,
@@ -266,6 +287,7 @@ export const useAppStore = create<AppStoreState>((set, get) => {
 
     tiles: [],
     gridMode: '2x1',
+    previousGridMode: '2x1',
     focusedTileId: null,
     sessionStates: {},
     sessionActivities: {},
@@ -316,11 +338,12 @@ export const useAppStore = create<AppStoreState>((set, get) => {
     isCreateVmModalOpen: false,
 
     syncVaultState: () => {
-      set({
-        isVaultInitialized: cryptoVault.isInitialized(),
-        isVaultUnlocked: cryptoVault.isUnlocked(),
-        profiles: cryptoVault.listProfiles(),
-      });
+      const vault = readVaultState();
+      if (get().vaultReadError && !vault.vaultReadError) {
+        set({ ...vault, presets: loadPresets() });
+      } else {
+        set(vault);
+      }
     },
 
     unlockVault: async (password: string) => {
@@ -566,7 +589,7 @@ export const useAppStore = create<AppStoreState>((set, get) => {
     },
 
     setGridMode: (mode: GridMode) => {
-      set({ gridMode: mode });
+      set({ gridMode: mode, ...(get().gridMode !== '1x1' ? { previousGridMode: get().gridMode } : {}) });
     },
 
     setFocusedTileId: (tileId: string | null) => {
@@ -588,27 +611,29 @@ export const useAppStore = create<AppStoreState>((set, get) => {
     toggleTileSync: (tileId: string) => {
       const current = get().syncedTileIds;
       if (current.includes(tileId)) {
-        set({ syncedTileIds: current.filter((id) => id !== tileId) });
+        set({ promptSelection: false, syncedTileIds: current.filter((id) => id !== tileId) });
       } else {
-        set({ syncedTileIds: [...current, tileId] });
+        set({ promptSelection: false, syncedTileIds: [...current, tileId] });
       }
     },
 
-    setSyncedTiles: (tileIds: string[]) => {
+    setSyncedTiles: (tileIds: string[], promptSelection = false) => {
       const validIds = new Set(get().tiles.map((t) => t.tileId));
-      set({ syncedTileIds: tileIds.filter((id) => validIds.has(id)) });
+      set({ promptSelection, syncedTileIds: tileIds.filter((id) => validIds.has(id)) });
     },
 
     syncAllTiles: () => {
-      set({ syncedTileIds: get().tiles.map((t) => t.tileId) });
+      set({ promptSelection: false, syncedTileIds: get().tiles.map((t) => t.tileId) });
     },
 
     clearSyncedTiles: () => {
-      set({ syncedTileIds: [] });
+      set({ syncedTileIds: [], promptSelection: false, isKeystrokeMirroring: false });
     },
 
     setKeystrokeMirroring: (enabled: boolean) => {
-      set({ isKeystrokeMirroring: enabled });
+      if (enabled === get().isKeystrokeMirroring) return;
+      // 같은 대상에서 중지 후 다시 켜도 이전 IPC의 미러링 권한은 이어지지 않는다.
+      set({ isKeystrokeMirroring: enabled, syncedTileIds: [...get().syncedTileIds] });
     },
 
     savePreset: (name: string) => {
@@ -728,4 +753,21 @@ export const useAppStore = create<AppStoreState>((set, get) => {
       await get().refreshMachines();
     },
   };
+});
+
+// 닫히거나 전환된 세션의 전송 대상 지정이 새 셸에 이어지지 않게 한다.
+useAppStore.subscribe((next, prev) => {
+  if (next.promptSelection && (next.sessionActivities !== prev.sessionActivities || next.tiles !== prev.tiles)
+    && promptSelectionChanged(next)) {
+    next.clearSyncedTiles();
+    return;
+  }
+  if (next.tiles === prev.tiles || !prev.syncedTileIds.length) return;
+  const invalid = prev.syncedTileIds.some(id => {
+    const before = prev.tiles.find(tile => tile.tileId === id);
+    const after = next.tiles.find(tile => tile.tileId === id);
+    return !after || after.terminalSessionName !== before?.terminalSessionName ||
+      (after.activeTab !== 'terminal' && after.activeTab !== 'split');
+  });
+  if (invalid) next.clearSyncedTiles();
 });

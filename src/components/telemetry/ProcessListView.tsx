@@ -1,3 +1,4 @@
+import { useText } from '../../i18n';
 // src/components/telemetry/ProcessListView.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import { instaboxClient } from '../../services/instaboxClient';
@@ -10,6 +11,7 @@ interface ProcessListViewProps {
 }
 
 export const ProcessListView: React.FC<ProcessListViewProps> = ({ machineId, profileId }) => {
+  const t = useText();
   const [data, setData] = useState<ProcessListResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -26,7 +28,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({ machineId, pro
       setData(res);
     } catch (err: unknown) {
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
-      setErrorMessage((err as Error).message || 'Failed to list processes');
+      setErrorMessage((err as Error).message || t("Failed to list processes"));
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) {
         setIsLoading(false);
@@ -48,22 +50,22 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({ machineId, pro
   return (
     <div className="flex flex-col h-full bg-[#09090b] font-mono text-xs overflow-hidden select-text">
       {/* 툴바 */}
-      <div className="h-8 bg-zinc-950 border-b border-zinc-800 px-3 flex items-center justify-between select-none flex-shrink-0">
+      <div className="min-h-9 bg-zinc-950 border-b border-zinc-800 px-2 flex items-center justify-between select-none flex-shrink-0">
         <div className="flex items-center space-x-2">
           <Cpu className="w-3.5 h-3.5 text-emerald-400" />
           <span className="font-bold text-[11px] text-zinc-200 uppercase tracking-wider">
-            GUEST PROCESS TABLE (ps -e)
+            {t("GUEST PROCESS TABLE (ps -e)")}
           </span>
           {data?.capturedAt && (
             <span className="text-zinc-500 text-[10px]">
-              Captured: {new Date(data.capturedAt).toLocaleTimeString()}
+              {t("Captured:")} {new Date(data.capturedAt).toLocaleTimeString()}
             </span>
           )}
         </div>
 
         <button
           onClick={loadProcesses}
-          title="Refresh Process List"
+          title={t("Refresh Process List")}
           className="p-1 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
         >
           <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
@@ -82,11 +84,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({ machineId, pro
           <thead>
             <tr className="border-b border-zinc-800 text-[10px] text-zinc-500 uppercase font-bold tracking-wider">
               <th className="py-1 px-2">PID</th>
-              <th className="py-1 px-2">USER</th>
+              <th className="py-1 px-2">{t("USER")}</th>
               <th className="py-1 px-2">CPU%</th>
-              <th className="py-1 px-2">MEM%</th>
-              <th className="py-1 px-2">TIME</th>
-              <th className="py-1 px-2">COMMAND</th>
+              <th className="py-1 px-2">{t("MEM%")}</th>
+              <th className="py-1 px-2">{t("TIME")}</th>
+              <th className="py-1 px-2">{t("COMMAND")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-900 text-[11px]">
@@ -97,7 +99,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({ machineId, pro
                   <td className="py-1 px-2 text-zinc-400">{p.user}</td>
                   <td className="py-1 px-2 text-emerald-400">{p.cpuPct.toFixed(1)}</td>
                   <td className="py-1 px-2 text-cyan-400">{p.memPct.toFixed(1)}</td>
-                  <td className="py-1 px-2 text-zinc-500">{p.elapsedSec}s</td>
+                  <td className="py-1 px-2 text-zinc-500">{p.elapsedSec}{t("s")}</td>
                   <td className="py-1 px-2 text-zinc-200 truncate max-w-xs" title={p.args}>
                     {p.args}
                   </td>
@@ -106,7 +108,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({ machineId, pro
             ) : (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-zinc-600">
-                  {isLoading ? 'Scanning processes...' : 'No active processes returned.'}
+                  {isLoading ? t("Scanning processes...") : t("No active processes returned.")}
                 </td>
               </tr>
             )}

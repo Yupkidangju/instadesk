@@ -1,3 +1,5 @@
+import { DialogLayer } from '../Panel';
+import { useText } from '../../i18n';
 // src/components/modals/CreateVmModal.tsx
 import React, { useEffect, useState } from 'react';
 import { useAppStore } from '../../store/useAppStore';
@@ -5,6 +7,7 @@ import { instaboxClient } from '../../services/instaboxClient';
 import { Plus, X, Loader2 } from 'lucide-react';
 
 export const CreateVmModal: React.FC = () => {
+  const t = useText();
   const {
     isCreateVmModalOpen,
     closeCreateVmModal,
@@ -36,7 +39,7 @@ export const CreateVmModal: React.FC = () => {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profileId || (profileId === 'demo-default' ? !isDemoMode : !isVaultUnlocked || !profiles.some((p) => p.id === profileId))) {
-      setErrorMsg('Select an available workspace before creating a VM.');
+      setErrorMsg(t("Select an available workspace before creating a VM."));
       return;
     }
     setIsCreating(true);
@@ -55,24 +58,25 @@ export const CreateVmModal: React.FC = () => {
       setName('');
       closeCreateVmModal();
     } catch (err: unknown) {
-      setErrorMsg((err as Error).message || 'Failed to create machine');
+      setErrorMsg((err as Error).message || t("Failed to create machine"));
     } finally {
       setIsCreating(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 select-none font-mono text-xs">
+    <DialogLayer form title={t('New server')} close={closeCreateVmModal}>
       <div className="max-w-md w-full bg-zinc-950 border border-zinc-700 shadow-2xl flex flex-col overflow-hidden">
         {/* 헤더 */}
         <div className="h-12 bg-zinc-900 border-b border-zinc-800 px-4 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center space-x-2">
             <Plus className="w-4 h-4 text-emerald-400" />
             <span className="font-extrabold text-sm text-zinc-100 tracking-tight">
-              PROVISION NEW MICROVM // LINUX INSTANCE
+              {t("Create a Linux server")}
             </span>
           </div>
           <button
+            aria-label={t('Close')}
             onClick={closeCreateVmModal}
             className="p-1 text-zinc-400 hover:text-white transition-colors"
           >
@@ -84,14 +88,14 @@ export const CreateVmModal: React.FC = () => {
         <form onSubmit={handleCreate} className="p-4 space-y-4">
           {errorMsg && (
             <div className="p-2.5 bg-red-950 border border-red-800 text-red-300 font-bold">
-              [ERROR] {errorMsg}
+              {t("[ERROR]")} {errorMsg}
             </div>
           )}
 
           {/* 프로필 선택 */}
           {(profiles.length > 0 || isDemoMode) && (
             <div className="space-y-1">
-              <label htmlFor="create-vm-profile" className="text-zinc-400 font-bold">TARGET WORKSPACE:</label>
+              <label htmlFor="create-vm-profile" className="text-zinc-400 font-bold">{t("TARGET WORKSPACE:")}</label>
               <select
                 id="create-vm-profile"
                 value={profileId}
@@ -103,17 +107,17 @@ export const CreateVmModal: React.FC = () => {
                     {p.label}
                   </option>
                 ))}
-                {isDemoMode && <option value="demo-default">00 // DEMO_SWISS_CLUSTER (SIMULATION)</option>}
+                {isDemoMode && <option value="demo-default">{t("00 // DEMO_SWISS_CLUSTER (SIMULATION)")}</option>}
               </select>
             </div>
           )}
 
           {/* 인스턴스 이름 */}
           <div className="space-y-1">
-            <label className="text-zinc-400 font-bold">MACHINE NAME (OPTIONAL):</label>
+            <label className="text-zinc-400 font-bold">{t("MACHINE NAME (OPTIONAL):")}</label>
             <input
               type="text"
-              placeholder="e.g. box-agent-eval-01 (1-63 chars)"
+              placeholder={t("e.g. box-agent-eval-01 (1-63 chars)")}
               value={name}
               onChange={(e) => setName(e.target.value.toLowerCase())}
               pattern="^[a-z0-9-]*$"
@@ -123,7 +127,7 @@ export const CreateVmModal: React.FC = () => {
 
           {/* 템플릿 선택 */}
           <div className="space-y-1">
-            <label className="text-zinc-400 font-bold">STARTING TEMPLATE:</label>
+            <label className="text-zinc-400 font-bold">{t("STARTING TEMPLATE:")}</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -135,7 +139,7 @@ export const CreateVmModal: React.FC = () => {
                 }`}
               >
                 <div className="text-xs">agent-browser</div>
-                <div className="text-[10px] text-zinc-500 font-normal">Desktop GUI + Chromium</div>
+                <div className="text-[10px] text-zinc-500 font-normal">{t("Desktop GUI + Chromium")}</div>
               </button>
 
               <button
@@ -147,15 +151,15 @@ export const CreateVmModal: React.FC = () => {
                     : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700'
                 }`}
               >
-                <div className="text-xs">ci (standard)</div>
-                <div className="text-[10px] text-zinc-500 font-normal">Lightweight Headless CLI</div>
+                <div className="text-xs">{t("ci (standard)")}</div>
+                <div className="text-[10px] text-zinc-500 font-normal">{t("Lightweight Headless CLI")}</div>
               </button>
             </div>
           </div>
 
           {/* 스펙 선택 */}
           <div className="space-y-1">
-            <label className="text-zinc-400 font-bold">INSTANCE SPECIFICATION:</label>
+            <label className="text-zinc-400 font-bold">{t("INSTANCE SPECIFICATION:")}</label>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { v: 2, m: 4096, label: '2 vCPU / 4G' },
@@ -190,7 +194,7 @@ export const CreateVmModal: React.FC = () => {
               onClick={closeCreateVmModal}
               className="neo-btn flex-1 py-2 text-zinc-400 hover:text-white"
             >
-              CANCEL
+              {t("CANCEL")}
             </button>
             <button
               type="submit"
@@ -200,18 +204,18 @@ export const CreateVmModal: React.FC = () => {
               {isCreating ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
-                  <span>PROVISIONING...</span>
+                  <span>{t("PROVISIONING...")}</span>
                 </>
               ) : (
                 <>
                   <Plus className="w-3.5 h-3.5 mr-1" />
-                  <span>CREATE INSTANCE</span>
+                  <span>{t("CREATE INSTANCE")}</span>
                 </>
               )}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </DialogLayer>
   );
 };

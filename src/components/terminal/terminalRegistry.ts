@@ -1,6 +1,6 @@
 export interface TerminalController {
   tileId: string;
-  sendInput: (data: string) => boolean;
+  sendInput: (data: string) => boolean | Promise<boolean>;
   focus: () => void;
   clear: () => void;
   reconnect: () => void;
@@ -22,30 +22,21 @@ class TerminalRegistry {
     return this.controllers.has(tileId);
   }
 
-  sendToTile(tileId: string, data: string): boolean {
-    const controller = this.controllers.get(tileId);
-    if (!controller) return false;
-    return controller.sendInput(data);
+  async sendToTile(tileId: string, data: string): Promise<boolean> {
+    try {
+      return await this.controllers.get(tileId)?.sendInput(data) ?? false;
+    } catch {
+      return false;
+    }
   }
 
-  sendToTiles(tileIds: Iterable<string>, data: string): number {
-    let sent = 0;
-    const seen = new Set<string>();
-    for (const tileId of tileIds) {
-      if (seen.has(tileId)) continue;
-      seen.add(tileId);
-      if (this.sendToTile(tileId, data)) sent += 1;
-    }
-    return sent;
+  async sendToTiles(tileIds: Iterable<string>, data: string): Promise<number> {
+    const results = await Promise.all([...new Set(tileIds)].map(id => this.sendToTile(id, data)));
+    return results.filter(Boolean).length;
   }
 
-  mirrorInput(sourceTileId: string, data: string, syncedTileIds: Iterable<string>): number {
-    let sent = 0;
-    for (const tileId of syncedTileIds) {
-      if (tileId === sourceTileId) continue;
-      if (this.sendToTile(tileId, data)) sent += 1;
-    }
-    return sent;
+  mirrorInput(sourceTileId: string, data: string, syncedTileIds: Iterable<string>) {
+    return this.sendToTiles([...syncedTileIds].filter(id => id !== sourceTileId), data);
   }
 
   focusTile(tileId: string): boolean {
@@ -54,6 +45,10 @@ class TerminalRegistry {
     controller.focus();
     return true;
   }
+
+  clearTile(id: string): void { this.controllers.get(id)?.clear(); }
+
+  reconnectTile(id: string): void { this.controllers.get(id)?.reconnect(); }
 
   clearAll(): void {
     for (const controller of this.controllers.values()) {

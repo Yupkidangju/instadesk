@@ -1,202 +1,109 @@
-// src/components/HeaderBar.tsx
-import React from 'react';
+import { useCallback, useState } from 'react';
+import { Bell, ChevronDown, Layers, LayoutGrid, Lock, Menu, Settings, Terminal, Trash2 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import {
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  RefreshCw,
-  Terminal,
-  Grid,
-  Plus,
-  Key,
-  Radio,
-  Lock,
-  Menu,
-} from 'lucide-react';
-import { GridMode } from '../types/instabox';
+import { useLanguage, useText } from '../i18n';
+import { Panel } from './Panel';
+import { SessionCommandBar } from './SessionCommandBar';
+import { terminalRegistry } from './terminal/terminalRegistry';
 
-interface HeaderBarProps {
-  sidebarOpen: boolean;
-  onToggleSidebar: () => void;
+export function jumpToTile(id: string) {
+  useAppStore.getState().setFocusedTileId(id);
+  requestAnimationFrame(() => {
+    if (useAppStore.getState().focusedTileId !== id) return;
+    document.querySelector<HTMLElement>(`[data-tile-id="${id}"]`)?.scrollIntoView?.({ block: 'nearest' });
+    terminalRegistry.focusTile(id);
+  });
 }
 
-export const HeaderBar: React.FC<HeaderBarProps> = ({ sidebarOpen, onToggleSidebar }) => {
-  const {
-    isVaultInitialized,
-    isVaultUnlocked,
-    sessionStates,
-    gridMode,
-    setGridMode,
-    refreshMachines,
-    isLoadingMachines,
-    syncError,
-    lastSyncedAt,
-    autoRefreshInterval,
-    setAutoRefreshInterval,
-    openApiKeyModal,
-    openUnlockModal,
-    openBroadcastModal,
-    openCreateVmModal,
-    lockVault,
-  } = useAppStore();
+function LayoutMenu({ close }: { close: () => void }) {
+  const s = useAppStore();
+  const t = useText();
+  const [name, setName] = useState('');
+  return <Panel title={t('Layout')} close={close}>
+    <div className="flex flex-wrap gap-1">
+      {(['1x1', '2x1', '2x2', 'auto'] as const).map(mode =>
+        <button className="ctl flex-1" key={mode} aria-pressed={s.gridMode === mode} onClick={() => {
+          s.setGridMode(mode);
+          close();
+        }}>{mode === 'auto' ? t('Auto') : mode.replace('x', ' × ')}</button>)}
+    </div>
+    <div className="flex gap-2">
+      <button className="ctl flex-1" disabled={!s.tiles.length} onClick={() => { s.setAllTilesTab('terminal'); close(); }}>{t('All terminals')}</button>
+      <button className="ctl flex-1" disabled={!s.tiles.length} onClick={() => { s.setAllTilesTab('split'); close(); }}>{t('All split')}</button>
+    </div>
+    <h3>{t('Presets')}</h3>
+    <form className="flex gap-2" onSubmit={e => {
+      e.preventDefault();
+      if (s.savePreset(name)) setName('');
+    }}>
+      <input className="entry flex-1" value={name} onChange={e => setName(e.target.value)} maxLength={48}
+        aria-label={t('Preset name')} placeholder={t('Preset name')} />
+      <button className="ctl" disabled={!s.tiles.length || !name.trim()}>{t('Save layout')}</button>
+    </form>
+    {s.presets.map(p => <div key={p.id} className="flex items-center gap-2">
+      <button className="ctl flex-1 truncate" onClick={() => { close(); s.applyPreset(p.id); }}>{p.name} · {p.gridMode}</button>
+      <button className="ic" aria-label={t('Delete preset') + ' ' + p.name} onClick={() => s.deletePreset(p.id)}><Trash2 /></button>
+    </div>)}
+  </Panel>;
+}
 
-  const activeCount = Object.keys(sessionStates).length;
-  const isNearQuota = activeCount >= 6;
-
-  const gridModes: GridMode[] = ['1x1', '2x1', '2x2', 'auto'];
-
-  return (
-    <header className="min-h-14 bg-zinc-950 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 px-3 py-2 select-none flex-shrink-0 z-20">
-      {/* 1. 로고 & 시스템 인덱스 */}
-      <div className="flex w-full lg:w-auto items-center justify-between gap-3">
-        <div className="flex items-center space-x-1.5">
-          <div className="w-4 h-4 bg-swiss-red flex items-center justify-center font-mono font-black text-[10px] text-white">
-            +
-          </div>
-          <span className="font-extrabold text-base tracking-tighter text-zinc-100 font-sans">
-            INSTABOX
-          </span>
-          <span className="font-black text-base text-swiss-red font-mono">
-            //DECK
-          </span>
-        </div>
-        <div className="hidden md:flex items-center space-x-2 pl-2 border-l border-zinc-800">
-          <span className="neo-tag text-zinc-400">
-            01_SYS_GRID
-          </span>
-          <span className="text-[11px] font-mono text-zinc-500">
-            SWISS_REST_WS_V1
-          </span>
-        </div>
-        <button type="button" onClick={onToggleSidebar} aria-expanded={sidebarOpen} aria-controls="node-inventory" className="neo-btn lg:hidden gap-1" title="Toggle node inventory">
-          <Menu className="w-4 h-4" /> NODES
-        </button>
+type MenuName = 'layout' | 'settings' | 'control' | 'prompts' | null;
+export function HeaderBar({ sidebarOpen, onToggleSidebar }: { sidebarOpen: boolean; onToggleSidebar: () => void }) {
+  const s = useAppStore();
+  const t = useText();
+  const { language, change, saved } = useLanguage();
+  const [menu, setMenu] = useState<MenuName>(null);
+  const close = useCallback(() => setMenu(null), []);
+  const prompts = s.tiles.filter(tile => s.sessionActivities[tile.tileId]?.status === 'prompt');
+  const paused = s.syncedTileIds.some(id => s.sessionActivities[id]?.isSensitive);
+  const settings = t('Settings');
+  return <header className="topbar">
+    <div className="brand"><Terminal /> InstaDesk</div>
+    <button className="ic lg:!hidden" aria-label={t('Servers')} aria-expanded={sidebarOpen} aria-controls="node-inventory" onClick={onToggleSidebar}><Menu /></button>
+    <h1 className="hidden md:block font-semibold text-base">{t('Workspace')}</h1>
+    <span className="hidden xl:block text-xs text-slate-400">{t('Sessions')} {s.tiles.length}</span>
+    <div className="flex-1" />
+    {s.syncError && <button className="ctl warn" title={s.syncError} onClick={() => {
+      if (window.innerWidth < 1024) onToggleSidebar();
+      else setMenu('settings');
+    }}>{t('Sync error')}</button>}
+    {prompts.length > 0 && <button className="ctl warn" aria-label={t('Input required') + ' ' + prompts.length}
+      onClick={() => prompts.length === 1 ? jumpToTile(prompts[0].tileId) : setMenu('prompts')}>
+      <Bell /><span className="hidden md:inline">{t('Input required')}</span>{prompts.length}
+    </button>}
+    {s.isKeystrokeMirroring && <button className="ctl warn" onClick={() => { s.setKeystrokeMirroring(false); s.clearSyncedTiles(); }}>
+      {paused ? t('Paused · Stop mirroring') : t('Stop mirroring')} ({s.syncedTileIds.length})
+    </button>}
+    <button className="ctl" aria-label={t('Layout')} onClick={() => setMenu('layout')}>
+      <LayoutGrid /><span className="hidden sm:inline">{t('Layout')}</span><ChevronDown className="hidden sm:block" />
+    </button>
+    <button className="ctl accent" onClick={() => setMenu('control')}><Layers />{t('Multi-control')}</button>
+    {s.isVaultUnlocked && <button className="ic lg:!hidden" aria-label={t('Lock vault')} onClick={s.lockVault}><Lock /></button>}
+    <button data-settings className="ic" aria-label={settings} title={settings} onClick={() => setMenu('settings')}><Settings /></button>
+    {menu === 'settings' && <Panel title={settings} close={close}>
+      <h3>{t('Language')}</h3>
+      <div role="group" aria-label={t('Language')} className="flex gap-2">
+        {(['ko', 'en'] as const).map(code => <button key={code} lang={code} className="ctl flex-1" aria-pressed={language === code}
+          onClick={() => change(code)}>{code === 'ko' ? '한국어' : 'English'}</button>)}
       </div>
-
-      {/* 2. 세션 쿼터와 로컬 볼트 상태 */}
-      <div className="flex flex-wrap items-center gap-2 min-w-0">
-        {/* 세션 쿼터 게이지 */}
-        <div className="hidden lg:flex items-center space-x-2 font-mono text-xs px-2.5 py-1 border border-zinc-800 bg-zinc-900/80">
-          <Radio className={`w-3.5 h-3.5 ${isNearQuota ? 'text-amber-400' : 'text-emerald-400'}`} />
-          <span className="text-zinc-400">PTY:</span>
-          <span title="Only connections opened in this app are counted. The server enforces 8 PTYs per user, including other clients." className={`font-bold ${isNearQuota ? 'text-amber-300' : 'text-zinc-200'}`}>
-            {activeCount} LOCAL · 8 / USER SERVER LIMIT
-          </span>
-        </div>
-
-        {/* 로컬 볼트 인디케이터 */}
-        {isVaultInitialized ? (
-          isVaultUnlocked ? (
-            <div className="flex items-center space-x-1 border border-emerald-900/60 bg-emerald-950/30 px-2 py-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="font-mono text-xs font-semibold text-emerald-400 tracking-wider">
-                VAULT UNLOCKED
-              </span>
-              <button
-                onClick={lockVault}
-                title="Lock Vault Now"
-                className="ml-1 p-0.5 hover:bg-emerald-900/50 text-emerald-300 transition-colors"
-              >
-                <Lock className="w-3 h-3" />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={openUnlockModal}
-              className="flex items-center space-x-1.5 border border-amber-800/80 bg-amber-950/40 px-2 py-1 hover:bg-amber-900/50 transition-colors"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-              <span className="font-mono text-xs font-bold text-amber-400 tracking-wider">
-                VAULT LOCKED
-              </span>
-            </button>
-          )
-        ) : (
-          <button
-            onClick={openUnlockModal}
-            className="flex items-center space-x-1.5 border border-zinc-700 bg-zinc-900 px-2 py-1 hover:border-zinc-500 transition-colors"
-          >
-            <Shield className="w-3.5 h-3.5 text-zinc-400" />
-            <span className="font-mono text-xs font-bold text-zinc-300">
-              SET MASTER KEY
-            </span>
-          </button>
-        )}
-
-        {/* 자동 동기화 & 새로고침 */}
-        <div className="flex items-center border border-zinc-800 bg-zinc-900">
-          <button
-            onClick={() => refreshMachines()}
-            disabled={isLoadingMachines}
-            title={`Last synced: ${lastSyncedAt ? lastSyncedAt.toLocaleTimeString() : 'Never'}`}
-            className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingMachines ? 'animate-spin text-swiss-red' : ''}`} />
-          </button>
-          <select
-            value={autoRefreshInterval}
-            onChange={(e) => setAutoRefreshInterval(Number(e.target.value))}
-            className="bg-transparent text-[11px] font-mono text-zinc-400 px-1 py-1 focus:outline-none cursor-pointer border-l border-zinc-800"
-          >
-            <option value={5} className="bg-zinc-900 text-zinc-100">5s</option>
-            <option value={10} className="bg-zinc-900 text-zinc-100">10s</option>
-            <option value={30} className="bg-zinc-900 text-zinc-100">30s</option>
-            <option value={0} className="bg-zinc-900 text-zinc-100">OFF</option>
-          </select>
-        </div>
-        {syncError && <button type="button" role="status" title={syncError}
-          onClick={() => { if (!sidebarOpen) onToggleSidebar(); }}
-          className="border border-amber-800 bg-amber-950/50 px-2 py-1 font-mono text-[10px] text-amber-200">
-          SYNC ISSUE · VIEW NODES
-        </button>}
-
-        {/* 그리드 모드 전환기 */}
-        <div className="hidden sm:flex items-center border border-zinc-800 bg-zinc-900 p-0.5">
-          <Grid className="w-3.5 h-3.5 text-zinc-500 ml-1.5 mr-1" />
-          {gridModes.map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setGridMode(mode)}
-              className={`px-2 py-0.5 font-mono text-xs transition-colors ${
-                gridMode === mode
-                  ? 'bg-zinc-100 text-zinc-950 font-bold'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              {mode.toUpperCase()}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 3. 우측 액션 버튼들 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          onClick={openBroadcastModal}
-          className="neo-btn flex items-center space-x-1.5 text-zinc-300 hover:text-white"
-          title="Broadcast command to multiple running VMs"
-        >
-          <Terminal className="w-3.5 h-3.5 text-swiss-red" />
-          <span>BROADCAST</span>
-        </button>
-
-        <button
-          onClick={openCreateVmModal}
-          className="neo-btn flex items-center space-x-1.5 text-zinc-200 hover:text-white"
-        >
-          <Plus className="w-3.5 h-3.5 text-emerald-400" />
-          <span>NEW VM</span>
-        </button>
-
-        <button
-          onClick={openApiKeyModal}
-          className="neo-btn-primary flex items-center space-x-1.5"
-        >
-          <Key className="w-3.5 h-3.5" />
-          <span>KEY VAULT</span>
-        </button>
-      </div>
-    </header>
-  );
-};
+      {!saved && <p role="alert" className="text-amber-300">{t('Storage unavailable. Changes apply to this window only.')}</p>}
+      <hr />
+      <p>{t('Live server PTYs (excluding demo)')} · {Object.keys(s.sessionStates).length}</p>
+      <p className="text-slate-400">{t('The server allows 8 PTYs per user including other clients.')}</p>
+      <p className="text-slate-400">{t('Scroll terminal history with the wheel. Use Shift + wheel for tiles.')}</p>
+      {s.syncError && <p role="alert">{s.syncError}</p>}
+    </Panel>}
+    {menu === 'layout' && <LayoutMenu close={close} />}
+    {menu === 'control' && <Panel title={t('Multi-control')} close={close}>
+      <SessionCommandBar onClose={close} />
+    </Panel>}
+    {menu === 'prompts' && <Panel title={t('Input required')} close={close}>
+      {prompts.map(tile => {
+        const m = s.machines.find(m => m.id === tile.machineId && m.profileId === tile.profileId);
+        return <button key={tile.tileId} className="ctl w-full" onClick={() => { close(); jumpToTile(tile.tileId); }}>
+          {m?.profileLabel} / {m?.name ?? tile.machineId} · {tile.terminalSessionName}
+        </button>;
+      })}
+    </Panel>}
+  </header>;
+}

@@ -1,6 +1,6 @@
 // test/App.test.tsx
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { App } from '../src/App';
 import { cryptoVault } from '../src/services/cryptoVault';
 
@@ -31,37 +31,41 @@ describe('InstaBox Deck App Full Integration', () => {
     cryptoVault.resetVault();
   });
 
-  it('should render header bar and neo-swiss system elements', () => {
-    render(<App />);
-
-    // 로고 확인
-    expect(screen.getByText('INSTABOX')).toBeDefined();
-    expect(screen.getByText('//DECK')).toBeDefined();
-
-    // 사이드바 인덱스 확인
-    expect(screen.getByText('NODE_INVENTORY')).toBeDefined();
-
-    // 푸터 확인
-    expect(screen.getByText('SYSTEMS OPERATIONAL')).toBeDefined();
-    expect(screen.getByText('ELECTRON DESKTOP // DIRECT INSTABOX API')).toBeDefined();
+  it('groups navigation and applies the selected language without reloading', async () => {
+    await act(async () => { render(<App />); });
+    expect(screen.getByText('InstaDesk')).toBeDefined();
+    expect(screen.getByText('Servers')).toBeDefined();
+    expect(screen.queryByText('SYSTEMS OPERATIONAL')).toBeNull();
+    expect(screen.queryByText('SEND')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByText('한국어'));
+    expect(screen.getByText('언어')).toBeDefined();
+    expect(document.documentElement.lang).toBe('ko');
+    expect(localStorage.getItem('instadesk.language')).toBe('ko');
+    fireEvent.click(screen.getByText('English'));
+    expect(screen.getByText('Language')).toBeDefined();
+    expect(document.documentElement.lang).toBe('en');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('should open Key Vault modal upon clicking KEY VAULT button', () => {
-    render(<App />);
+  it('should open Key Vault modal upon clicking KEY VAULT button', async () => {
+    await act(async () => { render(<App />); });
 
-    const keyVaultBtn = screen.getByText('KEY VAULT');
+    const keyVaultBtn = screen.getByText('Key vault');
     fireEvent.click(keyVaultBtn);
 
-    expect(screen.getByText(/ENCRYPTED KEY VAULT \/\/ SECURITY MANAGEMENT/i)).toBeDefined();
+    expect(screen.getByText(/Encrypted key vault/i)).toBeDefined();
     expect(screen.getByText(/INITIALIZE ENCRYPTED VAULT/i)).toBeDefined();
   });
 
-  it('should open Broadcast Modal upon clicking BROADCAST button', () => {
-    render(<App />);
+  it('should open Broadcast Modal upon clicking BROADCAST button', async () => {
+    await act(async () => { render(<App />); });
 
-    const broadcastBtn = screen.getByText('BROADCAST');
+    fireEvent.click(screen.getByText('Multi-control'));
+    const broadcastBtn = screen.getByText('Server batch');
     fireEvent.click(broadcastBtn);
 
-    expect(screen.getByText(/PARALLEL BROADCAST EXECUTION/i)).toBeDefined();
+    expect(screen.getByText(/Run on selected servers/i)).toBeDefined();
   });
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { WorkspaceGrid } from '../src/components/WorkspaceGrid';
 import { instaboxClient } from '../src/services/instaboxClient';
 import { terminalHistoryCache } from '../src/components/terminal/terminalHistoryCache';
@@ -65,12 +65,12 @@ it('restores the same terminal scrollback and reading offset after 1x1 focus and
   expect(probe.terminals[2].writes[0]).toBe(firstHistory);
   expect(probe.terminals[2].scrollAmounts).toContain(-18);
 
-  fireEvent.click(screen.getByRole('button', { name: 'EXEC' }));
+  fireEvent.change(screen.getByLabelText('View'), { target: { value: 'exec' } });
   expect(screen.getByText('Exec pane')).toBeDefined();
-  fireEvent.click(screen.getByRole('button', { name: 'TERMINAL' }));
+  fireEvent.change(screen.getByLabelText('View'), { target: { value: 'terminal' } });
   expect(probe.terminals[3].writes[0]).toContain('Initializing terminal PTY session');
   expect(probe.terminals[3].scrollAmounts).toContain(-18);
 
-  useAppStore.getState().removeTile('tile-0');
+  await act(async () => useAppStore.getState().removeTile('tile-0'));
   expect(terminalHistoryCache.get('tile-0', 'main')).toBeNull();
 });

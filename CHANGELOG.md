@@ -5,6 +5,24 @@ All notable changes to the InstaBox Deck project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.3.0] - 2026-12-12
+
+### Fixed
+- 입력 요청 필터에서 키 미러링으로 답할 때 다른 셸에도 Enter가 전달되도록 수정했습니다.
+- 요청 대상 변경 시 재선택, 민감 입력 차단, 셸별 전송 수락 확인, 모바일 서랍 키보드 격리와 좁은 타일 상태 표시를 보강했습니다.
+- 조회 지연 중 표본 경과와 복귀 타일의 빈 표본을 갱신하고 저장소 읽기 실패 시 복구 화면을 제공합니다.
+- 동봉 WebSocket 라이브러리 ws를 8.23.2로 업데이트했습니다.
+
+### Added
+- 설정에서 한국어와 영어를 즉시 전환하고 선택을 저장할 수 있습니다.
+- 서버별 타일 하단에 CPU 추이, 메모리, 수신·송신 속도, 측정 시각과 상세 보기를 추가했습니다.
+
+### Changed
+- 서버 관리·배치·세션 보기·다중 제어를 분리했습니다. 셸 입력과 서버 일괄 실행에서 전송 대상을 직접 선택합니다.
+- 긴 서버명과 관리 버튼이 겹치거나 창을 줄였을 때 상태줄이 밀리는 문제를 개선했습니다.
+
 ## [2.2.1] - 2026-11-25
 
 ### Fixed

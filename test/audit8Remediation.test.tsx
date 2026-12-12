@@ -148,6 +148,7 @@ describe('Audit 8 Minor Findings Remediation', () => {
 
     render(<SidebarVmList isOpen={true} onClose={vi.fn()} />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Manage ' + demo[0].name }));
     const suspendBtn = screen.getByTitle('Pause / Suspend') as HTMLButtonElement;
     fireEvent.click(suspendBtn);
     fireEvent.click(suspendBtn);

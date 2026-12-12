@@ -1,5 +1,6 @@
+import { HeaderBar } from '../src/components/HeaderBar';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useAppStore, loadPresets } from '../src/store/useAppStore';
 import { cryptoVault } from '../src/services/cryptoVault';
 import { instaboxClient } from '../src/services/instaboxClient';
@@ -54,7 +55,7 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
     expect(fourthId).toBeNull();
   });
 
-  it('displays traffic-light states and dispatches live commands only to prompt-waiting or synced sessions', () => {
+  it('displays traffic-light states and dispatches live commands only to prompt-waiting or synced sessions', async () => {
     const store = useAppStore.getState();
     store.addTile('m_demo_swiss_web_01', 'demo-default', 'terminal', 'main');
     store.addTile('m_demo_swiss_web_01', 'demo-default', 'terminal', 'agent');
@@ -85,13 +86,13 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
 
     render(<SessionCommandBar />);
 
-    expect(screen.getByText('● 1 RUN')).toBeDefined();
-    expect(screen.getByText('▲ 1 PROMPT')).toBeDefined();
-    expect(screen.getByText('● 1 IDLE')).toBeDefined();
+    expect(screen.getByText('Executing')).toBeDefined();
+    expect(screen.getByText('Input required')).toBeDefined();
+    expect(screen.getByText('Idle')).toBeDefined();
 
     // PROMPTS 스코프로 전환 후 Y 빠른 응답 클릭 -> t2에만 전송되어야 함
-    fireEvent.click(screen.getByText('PROMPTS (1)'));
-    fireEvent.click(screen.getByText('Y'));
+    fireEvent.click(screen.getByText('Input required (1)'));
+    await act(async () => fireEvent.click(screen.getByText('Y')));
     expect(sent[t1.tileId]).toEqual([]);
     expect(sent[t2.tileId]).toEqual(['y\r']);
     expect(sent[t3.tileId]).toEqual([]);
@@ -100,11 +101,11 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
     act(() => {
       useAppStore.getState().setSyncedTiles([t1.tileId, t3.tileId]);
     });
-    fireEvent.click(screen.getByText('SYNCED (2)'));
+    expect(screen.getByText('Selected 2')).toBeDefined();
     fireEvent.change(screen.getByPlaceholderText('LIVE PTY COMMAND (ENTER TO SEND TO TARGETS)...'), {
       target: { value: 'pwd' },
     });
-    fireEvent.click(screen.getByText('SEND'));
+    await act(async () => fireEvent.click(screen.getByText('SEND')));
     expect(sent[t1.tileId]).toEqual(['pwd\r']);
     expect(sent[t2.tileId]).toEqual(['y\r']);
     expect(sent[t3.tileId]).toEqual(['pwd\r']);
@@ -112,7 +113,7 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
     unsubs.forEach((u) => u());
   });
 
-  it('mirrors keystrokes across synced tiles excluding the source tile', () => {
+  it('mirrors keystrokes across synced tiles excluding the source tile', async () => {
     const received: Record<string, string[]> = { a: [], b: [], c: [] };
     const u1 = terminalRegistry.register({
       tileId: 'a',
@@ -130,7 +131,7 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
       focus: vi.fn(), clear: vi.fn(), reconnect: vi.fn(),
     });
 
-    const count = terminalRegistry.mirrorInput('a', 'ls\r', ['a', 'b']);
+    const count = await terminalRegistry.mirrorInput('a', 'ls\r', ['a', 'b']);
     expect(count).toBe(1);
     expect(received.a).toEqual([]);
     expect(received.b).toEqual(['ls\r']);
@@ -139,7 +140,7 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
     u1(); u2(); u3();
   });
 
-  it('renders inline prompt banner in VmTilePane and sends quick response', () => {
+  it('renders inline prompt banner in VmTilePane and sends quick response', async () => {
     const store = useAppStore.getState();
     store.addTile('m_demo_swiss_web_01', 'demo-default', 'terminal', 'agent');
     const [tile] = useAppStore.getState().tiles;
@@ -158,8 +159,8 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
       reconnect: vi.fn(),
     });
 
-    render(<VmTilePane tile={tile} index={0} />);
-    expect(screen.getByText('▲ PROMPT')).toBeDefined();
+    await act(async () => { render(<VmTilePane tile={tile} index={0} />); });
+    expect(screen.getByText('Input required')).toBeDefined();
     expect(screen.getByText(/Do you want to continue\? \[Y\/n\]/)).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Y' }));
@@ -254,7 +255,7 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
       </div>
     );
 
-    await vi.waitFor(() => expect(openDesktopView).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(openDesktopView).toHaveBeenCalledTimes(2));
     expect(openDesktopView.mock.calls.map((c) => c[0].id).sort()).toEqual(['desktop_tile-a', 'desktop_tile-b']);
 
     rerender(
@@ -262,13 +263,13 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
         <DesktopScreenView key="tile-b" tileId="tile-b" machineId="m_1" profileId="p1" viewOnly={true} onViewOnlyChange={vi.fn()} />
       </div>
     );
-    await vi.waitFor(() => expect(closeDesktopView).toHaveBeenCalledWith('desktop_tile-a'));
+    await waitFor(() => expect(closeDesktopView).toHaveBeenCalledWith('desktop_tile-a'));
     expect(closeDesktopView).not.toHaveBeenCalledWith('desktop_tile-b');
     delete window.instadeskDesktop;
     vi.unstubAllGlobals();
   });
 
-  it('keeps command input on 0 sent, focuses 1x1 jumped tile after mount, and keeps ALL scope (DBG-F019)', async () => {
+  it('keeps command input on 0 sent, focuses 1x1 jumped tile after mount, and requires explicit targets (DBG-F019)', async () => {
     const store = useAppStore.getState();
     store.addTile('m_demo_swiss_web_01', 'demo-default', 'terminal', 'main');
     store.addTile('m_demo_swiss_agent_gpu', 'demo-default', 'desktop', 'main');
@@ -286,28 +287,27 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
       reconnect: vi.fn(),
     });
 
-    render(<WorkspaceGrid />);
+    render(<><HeaderBar sidebarOpen={false} onToggleSidebar={vi.fn()} /><WorkspaceGrid /></>);
+    fireEvent.click(screen.getByText('Multi-control'));
+    expect(screen.getByText('Selected 0')).toBeDefined();
+    fireEvent.click(screen.getByText('All (2)'));
 
     // 1. sent === 0 일 때 입력값 보존
     const input = screen.getByPlaceholderText('LIVE PTY COMMAND (ENTER TO SEND TO TARGETS)...') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'keep-me' } });
     fireEvent.click(screen.getByText('SEND'));
     expect(input.value).toBe('keep-me');
-    expect(screen.getByText('0/2 PTY READY (INPUT KEPT)')).toBeDefined();
+    expect(await screen.findByText('0/2 PTY READY (INPUT KEPT)')).toBeDefined();
 
-    // 2. 비터미널 탭(t2Desktop) 동기화 시 SYNCED 카운트에서 제외, 이미 1개 동기화된 상태에서 ALL 선택 후 추가 토글 시 ALL 유지
-    act(() => {
-      useAppStore.getState().toggleTileSync(t1.tileId);
-    });
-    expect(screen.getByText('SYNCED (1)')).toBeDefined();
-    fireEvent.click(screen.getByText('ALL (2)'));
-    act(() => {
-      useAppStore.getState().toggleTileSync(t2Desktop.tileId);
-      useAppStore.getState().toggleTileSync(t3.tileId);
-    });
-    expect(screen.getByText('SYNCED (2)')).toBeDefined();
-    // ALL 스코프가 강제 변경되지 않았는지 확인 (현재 ALL (2) 활성화)
-    expect(screen.getByText('ALL (2)').className).toContain('bg-zinc-100');
+    // 비터미널 탭은 선택에서 제외하며 전송 대상이 사라지면 나머지 대상으로 자동 전송하지 않는다.
+    act(() => store.setSyncedTiles([t1.tileId, t2Desktop.tileId]));
+    expect(screen.getByText('Selected 1')).toBeDefined();
+    fireEvent.click(screen.getByText('All (2)'));
+    expect(screen.getByText('Selected 2')).toBeDefined();
+    act(() => store.setTileTab(t1.tileId, 'logs'));
+    expect(screen.getByText('Selected 0')).toBeDefined();
+    expect((screen.getByText('SEND') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     // 3. 1x1 모드에서 비포커스 타일(t3) 칩 클릭 후 마운트될 때 포커스 호출
     const unreg3 = terminalRegistry.register({
@@ -317,9 +317,10 @@ describe('multi-session control, traffic-light indicators, and presets', () => {
       clear: vi.fn(),
       reconnect: vi.fn(),
     });
-    const chips = screen.getAllByRole('button', { name: /box-db-pg-replica:main/ });
+    const chips = screen.getAllByRole('button', { name: /box-db-pg-replica/ });
     fireEvent.click(chips[0]);
     expect(useAppStore.getState().focusedTileId).toBe(t3.tileId);
+    await new Promise(requestAnimationFrame);
     expect(focusSpy).toHaveBeenCalled();
 
     unreg1();
